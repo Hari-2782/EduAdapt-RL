@@ -2,7 +2,8 @@
 
 An adaptive mathematics exercise recommendation project. **Phase 1** provides a synthetic student
 simulator and a Gymnasium environment in which an agent picks the difficulty (5 levels) of the next
-exercise. A DQN agent is a later milestone and is **not** implemented yet.
+exercise. **Phase 2** adds a PyTorch DQN agent, replay buffer, target network, and checkpointing.
+Training pipelines, baselines, MLflow, and FastAPI are later milestones and are **not** implemented yet.
 
 > **All data is synthetic.** Results from this simulator are not evidence of real-world
 > educational effectiveness. The learning dynamics and reward are experimental proxies and have
@@ -19,9 +20,13 @@ app/
 └── rl/
     ├── reward.py             # configurable reward components
     └── environment.py        # EduAdaptEnv (Gymnasium) + observation encoding
+└── agent/
+    ├── q_network.py          # PyTorch MLP Q-network
+    ├── replay_buffer.py      # fixed-capacity NumPy experience replay
+    └── dqn.py                # DQNAgent, Bellman targets, epsilon-greedy, checkpoints
 examples/random_rollout.py    # minimal runnable example
-tests/                        # pytest suite incl. Gymnasium check_env
-docs/phase1_design.md         # equations, assumptions, reward-hacking analysis
+tests/                        # pytest suite incl. Gymnasium check_env and DQN tests
+docs/                         # phase1_design.md, phase2_design.md
 ```
 
 Simulator logic is kept separate from the Gymnasium layer. Configuration lives in validated frozen

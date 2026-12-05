@@ -13,9 +13,15 @@ Legend: `[x]` verified by an actual run; `[~]` implemented, validation blocked; 
 - [x] **T7 Documentation.** README, docs/phase1_design.md, TODO.md written.
 - [x] **T8 Validation.** AC: `pytest -q` (53 passed), `ruff check .` (passed), `ruff format --check .` (18 files formatted), and `examples/random_rollout.py` all pass.
 
-## Phases 2–8 (not started; need explicit approval)
+## Phase 2 — PyTorch DQN Agent
 
-- [ ] Phase 2: PyTorch DQN, replay buffer, target network, epsilon-greedy
+- [x] **T9 PyTorch dependency.** Added `torch>=2.2,<3` (`2.15.0+cpu` installed and verified).
+- [x] **T10 Q-network & Replay buffer.** `QNetwork` MLP and `ReplayBuffer` storing `terminated` (not `done`).
+- [x] **T11 DQN agent & Checkpointing.** `DQNAgent`, target network sync, linear epsilon-greedy, Bellman targets, `save_checkpoint` / `load_checkpoint`, and `train_dqn`.
+- [x] **T12 Phase 2 unit tests & docs.** `tests/test_replay_buffer.py`, `tests/test_q_network.py`, `tests/test_dqn.py`, and `docs/phase2_design.md`.
+
+## Phases 3–8 (not started; need explicit approval)
+
 - [ ] Phase 3: training pipeline, configs (YAML), checkpoints
 - [ ] Phase 4: baselines (random, fixed, rule-based), multi-seed evaluation, held-out profiles
 - [ ] Phase 5: MLflow tracking and registry
