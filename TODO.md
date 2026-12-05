@@ -37,9 +37,13 @@ Legend: `[x]` verified by an actual run; `[~]` implemented, validation blocked; 
 - [x] **T19 MLflow dependency & tracker.** Added `mlflow>=2.14,<4` (`3.18.0` installed), `MLflowConfig`, `flatten_config`, and `log_training_run` (params, metrics, artifacts, PyTorch model).
 - [x] **T20 Model Registry & CLI.** Implemented `load_registered_q_network`, `python -m app.tracking`, and `tests/test_tracking.py`.
 
-## Phases 6–8 (not started; need explicit approval)
+## Phase 6 — FastAPI Backend
 
-- [ ] Phase 6: FastAPI inference service
+- [x] **T21 Schemas & ModelService.** Implemented Pydantic v2 validation (`[0, 1]`, finite checks) and `ModelService` (checkpoint & MLflow loading).
+- [x] **T22 FastAPI endpoints & tests.** Implemented `/health`, `/model-info`, `/recommend`, and `tests/test_api.py`.
+
+## Phases 7–8 (not started; need explicit approval)
+
 - [ ] Phase 7: Docker, GitHub Actions, monitoring
 - [ ] Phase 8: documentation, demo, portfolio
 

@@ -6,7 +6,8 @@ exercise. **Phase 2** adds a PyTorch DQN agent, replay buffer, target network, a
 **Phase 3** adds a reproducible YAML-configured training pipeline, diagnostics, and checkpoint
 management. **Phase 4** adds baseline policies, multi-seed evaluation with variability (`mean ± std`),
 held-out synthetic student profiles, and reward ablation. **Phase 5** adds local MLflow
-experiment tracking and Model Registry support. FastAPI, Docker, and CI/CD are later
+experiment tracking and Model Registry support. **Phase 6** adds a FastAPI inference service
+(`/health`, `/model-info`, `/recommend`). Docker, CI/CD, and operational monitoring are later
 milestones and are **not** implemented yet.
 
 > **All data is synthetic.** Results from this simulator are not evidence of real-world
@@ -39,6 +40,10 @@ app/
 └── tracking/
     ├── mlflow_tracker.py     # MLflow experiment tracking & model registry
     └── __main__.py           # CLI: python -m app.tracking
+└── api/
+    ├── schemas.py            # Pydantic request/response validation
+    ├── service.py            # checkpoint & MLflow model inference
+    └── main.py               # FastAPI app (/health, /model-info, /recommend)
 configs/default.yaml          # default hyperparameters
 examples/random_rollout.py    # minimal runnable example
 tests/                        # pytest suite incl. Gymnasium check_env and DQN tests
