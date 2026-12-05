@@ -20,9 +20,14 @@ Legend: `[x]` verified by an actual run; `[~]` implemented, validation blocked; 
 - [x] **T11 DQN agent & Checkpointing.** `DQNAgent`, target network sync, linear epsilon-greedy, Bellman targets, `save_checkpoint` / `load_checkpoint`, and `train_dqn`.
 - [x] **T12 Phase 2 unit tests & docs.** `tests/test_replay_buffer.py`, `tests/test_q_network.py`, `tests/test_dqn.py`, and `docs/phase2_design.md`.
 
-## Phases 3–8 (not started; need explicit approval)
+## Phase 3 — Training Pipeline and Experimentation
 
-- [ ] Phase 3: training pipeline, configs (YAML), checkpoints
+- [x] **T13 YAML configuration.** Added `pyyaml>=6.0,<7`, `configs/default.yaml`, and `load_experiment_config` with strict key/value validation.
+- [x] **T14 Training pipeline & diagnostics.** Implemented `run_training`, `evaluate_policy`, `config_snapshot.json`, `metrics.jsonl`, `summary.json`, and `best.pt`/`latest.pt` checkpointing.
+- [x] **T15 CLI & tests.** Implemented `python -m app.training` CLI and `tests/test_training.py`.
+
+## Phases 4–8 (not started; need explicit approval)
+
 - [ ] Phase 4: baselines (random, fixed, rule-based), multi-seed evaluation, held-out profiles
 - [ ] Phase 5: MLflow tracking and registry
 - [ ] Phase 6: FastAPI inference service

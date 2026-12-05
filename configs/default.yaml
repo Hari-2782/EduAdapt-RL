@@ -1,0 +1,38 @@
+# Default Phase 3 experiment configuration (synthetic student simulator).
+
+env:
+  max_steps: 30
+  profiles:
+    - beginner
+    - intermediate
+    - advanced
+  accuracy_window: 5
+  consecutive_incorrect_cap: 5
+  max_response_time_seconds: 300.0
+  elo_learning_rate: 0.08
+  initial_mastery_estimate: 0.5
+
+agent:
+  obs_dim: 6
+  action_dim: 5
+  hidden_dims: [64, 64]
+  gamma: 0.99
+  learning_rate: 0.001
+  batch_size: 64
+  buffer_capacity: 10000
+  min_replay_size: 256
+  target_update_interval: 200
+  epsilon_start: 1.0
+  epsilon_end: 0.05
+  epsilon_decay_steps: 2000
+  max_grad_norm: 10.0
+  seed: 0
+  device: cpu
+
+training:
+  num_episodes: 300
+  eval_interval: 50
+  eval_episodes: 15
+  seed: 0
+  eval_seed: 10000
+  output_dir: experiments/default_run
