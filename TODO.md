@@ -47,9 +47,10 @@ Legend: `[x]` verified by an actual run; `[~]` implemented, validation blocked; 
 - [x] **T23 Operational monitoring.** Implemented `InferenceMonitor`, structured JSON logs, `/metrics`, and `/metrics/prometheus`.
 - [x] **T24 Docker & CI/CD.** Added `Dockerfile`, `.dockerignore`, `.github/workflows/ci.yml`, and `tests/test_monitoring.py`.
 
-## Phase 8 (not started; need explicit approval)
+## Phase 8 — Documentation and Portfolio Demonstration
 
-- [ ] Phase 8: documentation, demo, portfolio polish
+- [x] **T25 Benchmark & evaluation report.** Ran 300-episode training + 5-seed evaluation + ablation; documented results in `docs/evaluation_report.md`.
+- [x] **T26 Demo, interview guide & portfolio polish.** Added `examples/compare_session.py`, `docs/interview_guide.md`, and polished `README.md`.
 
 ## Decisions log
 

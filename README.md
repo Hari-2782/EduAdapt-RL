@@ -1,130 +1,100 @@
 # EduAdapt RL
 
-An adaptive mathematics exercise recommendation project. **Phase 1** provides a synthetic student
-simulator and a Gymnasium environment in which an agent picks the difficulty (5 levels) of the next
-exercise. **Phase 2** adds a PyTorch DQN agent, replay buffer, target network, and checkpointing.
-**Phase 3** adds a reproducible YAML-configured training pipeline, diagnostics, and checkpoint
-management. **Phase 4** adds baseline policies, multi-seed evaluation with variability (`mean ± std`),
-held-out synthetic student profiles, and reward ablation. **Phase 5** adds local MLflow
-experiment tracking and Model Registry support. **Phase 6** adds a FastAPI inference service
-(`/health`, `/model-info`, `/recommend`). **Phase 7** adds Docker packaging, GitHub Actions CI,
-and operational monitoring (`/metrics`, `/metrics/prometheus`). Portfolio polish (Phase 8) is next.
+An end-to-end, research-minded Reinforcement Learning project for adaptive mathematics exercise
+recommendation. A PyTorch **Deep Q-Network (DQN)** learns to select exercise difficulty across 5
+levels in a custom **Gymnasium** environment backed by a **synthetic student simulator**, with
+multi-seed baseline evaluation, **MLflow** experiment tracking & model registry, **FastAPI**
+inference serving, **Docker**, **GitHub Actions CI**, and operational monitoring.
 
-> **All data is synthetic.** Results from this simulator are not evidence of real-world
-> educational effectiveness. The learning dynamics and reward are experimental proxies and have
-> not been validated by educational science. No real children's data is used.
+> **All data is synthetic.** Results from this simulator are experimental proxies and are **not**
+> evidence of real-world educational effectiveness. No real children's data is used.
 
 ## Architecture
 
 ```text
 app/
-├── simulation/
-│   ├── student_profiles.py   # hidden traits, ranges, beginner/intermediate/advanced presets
-│   ├── learning_dynamics.py  # bounded mastery update (pure functions)
-│   └── student_simulator.py  # response model, attempts, response time, disengagement
-└── rl/
-    ├── reward.py             # configurable reward components
-    └── environment.py        # EduAdaptEnv (Gymnasium) + observation encoding
-└── agent/
-    ├── q_network.py          # PyTorch MLP Q-network
-    ├── replay_buffer.py      # fixed-capacity NumPy experience replay
-    └── dqn.py                # DQNAgent, Bellman targets, epsilon-greedy, checkpoints
-└── training/
-    ├── config.py             # YAML ExperimentConfig loader & validation
-    ├── pipeline.py           # training loop, periodic eval, metrics & checkpoints
-    └── __main__.py           # CLI: python -m app.training
-└── evaluation/
-    ├── baselines.py          # Random, FixedDifficulty, RuleBasedAdaptive policies
-    ├── evaluator.py          # multi-seed eval, held-out profiles, action entropy
-    └── __main__.py           # CLI: python -m app.evaluation
-└── tracking/
-    ├── mlflow_tracker.py     # MLflow experiment tracking & model registry
-    └── __main__.py           # CLI: python -m app.tracking
-└── api/
-    ├── schemas.py            # Pydantic request/response validation
-    ├── service.py            # checkpoint & MLflow model inference
-    └── main.py               # FastAPI app (/health, /model-info, /recommend)
-configs/default.yaml          # default hyperparameters
-examples/random_rollout.py    # minimal runnable example
-tests/                        # pytest suite incl. Gymnasium check_env and DQN tests
-docs/                         # phase1_design.md, phase2_design.md
+├── simulation/                 # Phase 1: Synthetic student simulator (hidden traits + dynamics)
+│   ├── student_profiles.py     #   beginner, intermediate, advanced presets & validation
+│   ├── learning_dynamics.py    #   bounded [0, 1] ZPD mastery update
+│   └── student_simulator.py    #   IRT-style response, retries, response time, disengagement
+├── rl/                         # Phase 1: Gymnasium POMDP environment
+│   ├── reward.py               #   5-term interpretable reward + breakdown logging
+│   └── environment.py          #   EduAdaptEnv (Discrete(5), Box(0,1,(6,),float32))
+├── agent/                      # Phase 2: PyTorch DQN agent
+│   ├── q_network.py            #   MLP Q-network (6 -> 64 -> 64 -> 5)
+│   ├── replay_buffer.py        #   NumPy ring buffer storing terminated (not truncated)
+│   └── dqn.py                  #   DQNAgent, target sync, Bellman targets, checkpoints
+├── training/                   # Phase 3: YAML config & reproducible training CLI
+│   ├── config.py               #   ExperimentConfig YAML loader & strict validation
+│   ├── pipeline.py             #   periodic eval, metrics.jsonl, best.pt / latest.pt
+│   └── __main__.py             #   python -m app.training
+├── evaluation/                 # Phase 4: Baselines, multi-seed eval & reward ablation
+│   ├── baselines.py            #   Random, FixedDifficulty, RuleBasedAdaptive
+│   ├── evaluator.py            #   mean ± std across seeds, held-out profiles, entropy
+│   └── __main__.py             #   python -m app.evaluation
+├── tracking/                   # Phase 5: MLflow tracking & Model Registry
+│   ├── mlflow_tracker.py       #   params, metrics, artifacts, eduadapt-dqn registry
+│   └── __main__.py             #   python -m app.tracking
+└── api/                        # Phases 6–7: FastAPI inference & monitoring
+    ├── schemas.py              #   Pydantic v2 validation ([0, 1], finite)
+    ├── service.py              #   checkpoint & MLflow model loading
+    ├── monitoring.py           #   structured JSON logs, /metrics, /metrics/prometheus
+    └── main.py                 #   /health, /model-info, /recommend
 ```
-
-Simulator logic is kept separate from the Gymnasium layer. Configuration lives in validated frozen
-dataclasses (`SimulatorConfig`, `LearningDynamicsConfig`, `RewardConfig`, `EnvConfig`).
-YAML configs are deferred to Phase 3.
 
 ## Installation
 
 ```bash
-uv sync                     # recommended (Python 3.12 pinned in .python-version)
-# or, without uv:
-pip install -e . pytest ruff
+# Python >= 3.11 (3.12 pinned in .python-version)
+py -3.12 -m venv .venv
+uv pip install --python .\.venv\Scripts\python.exe -e . httpx2 pytest ruff
+# or with pip:
+pip install -e . httpx2 pytest ruff
 ```
 
-Dependencies (Phase 1 only):
+*(Note: on Windows with Smart App Control, create `.venv` with `py -3.12 -m venv .venv` using a
+signed Python.org installer rather than `uv venv`'s unsigned shim.)*
 
-| Package | Range | Why |
-|---|---|---|
-| gymnasium | `>=1.0,<2` | 5-tuple `step` API and `check_env`; avoids a future major break |
-| numpy | `>=1.26,<3` | `Generator` RNG, float32 observations |
-| pytest, ruff (dev) | `>=8`, `>=0.6` | tests and lint/format |
-
-## Run
+## Quickstart
 
 ```bash
-uv run python examples/random_rollout.py --seed 0 --profile beginner
+# 1. Run a single random rollout
+.\.venv\Scripts\python.exe examples/random_rollout.py --seed 0 --profile beginner
+
+# 2. Train DQN (300 episodes)
+.\.venv\Scripts\python.exe -m app.training --config configs/default.yaml --output-dir experiments/phase8_dqn
+
+# 3. Evaluate DQN vs baselines (5 seeds, standard + held-out + reward ablation)
+.\.venv\Scripts\python.exe -m app.evaluation --checkpoint experiments/phase8_dqn/checkpoints/best.pt --ablate-challenge
+
+# 4. Side-by-side session comparison
+.\.venv\Scripts\python.exe examples/compare_session.py --seed 42 --profile beginner --checkpoint experiments/phase8_dqn/checkpoints/best.pt
+
+# 5. Train, log to MLflow, and register model
+.\.venv\Scripts\python.exe -m app.tracking --episodes 50 --seed 0
+
+# 6. Serve FastAPI inference API (or via Docker)
+$env:EDUADAPT_CHECKPOINT="experiments/phase8_dqn/checkpoints/best.pt"
+.\.venv\Scripts\python.exe -m uvicorn app.api.main:app --host 127.0.0.1 --port 8000
 ```
-
-```python
-from app.rl import EduAdaptEnv
-
-env = EduAdaptEnv()
-obs, info = env.reset(seed=0, options={"profile": "intermediate"})
-obs, reward, terminated, truncated, info = env.step(2)  # recommend "Medium"
-print(info["reward_components"])
-```
-
-## Tests and lint
 
 ```bash
-uv run pytest -q
-uv run ruff check .
-uv run ruff format --check .
+docker build -t eduadapt-rl .
+docker run -p 8000:8000 -e EDUADAPT_CHECKPOINT=/app/best.pt eduadapt-rl
 ```
 
-## Design summary (details in [docs/phase1_design.md](docs/phase1_design.md))
+## Tests & Lint
 
-**Actions** `Discrete(5)`: 0 very easy, 1 easy, 2 medium, 3 hard, 4 very hard.
+```bash
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m ruff format --check .
+.\.venv\Scripts\python.exe -m pytest -q
+```
 
-**Observation** `Box(0, 1, (6,), float32)`: estimated mastery (Elo-style, from observable answers
-only), recent accuracy, normalized response time, previous difficulty, consecutive incorrect
-(capped), previous attempts. Hidden traits and true mastery are **not** exposed, so the task is
-partially observable (a POMDP). Simulator-only ground truth is in `info["eval"]` and must never be
-given to an agent.
+## Documentation
 
-**Student model**: logistic probability of a correct attempt from mastery, hidden ability and
-difficulty; up to 3 attempts with persistence-based retries; log-normal response times; mastery
-update that peaks for slightly-harder-than-current exercises and is bounded in [0, 1].
-
-**Termination vs truncation**: `terminated` = simulated disengagement (frustration or boredom
-hazard); `truncated` = `max_steps` (default 30) time limit.
-
-**Reward** (each term in `info["reward_components"]`): learning gain, appropriate-challenge bonus,
-small success bonus, repeated-failure penalty, disengagement penalty. Weights are configurable.
-It is an experimental proxy with known hacking risks (see design doc).
-
-**Seeding**: `env.reset(seed=...)` seeds Gymnasium's `np_random`, which feeds trait sampling and
-the simulator. No global random state is used. Same seed and actions give identical traces.
-
-## Known limitations
-
-- Parameters are uncalibrated, hand-chosen defaults.
-- The challenge and learning-gain reward terms use simulator ground truth, unavailable in production.
-- Observation is partial; a plain feed-forward agent may be limited.
-- On Windows machines with Application Control, the `.venv` interpreter may need allow-listing.
-
-## Roadmap (not started)
-
-Phase 2 DQN · 3 training pipeline · 4 baselines and evaluation · 5 MLflow · 6 FastAPI ·
-7 Docker/CI/CD · 8 documentation and demo. See [TODO.md](TODO.md).
+- [Phase 1 Design & Math](docs/phase1_design.md) — response model, learning dynamics, POMDP framing, reward-hacking analysis
+- [Phase 2 Design](docs/phase2_design.md) — DQN architecture, `terminated` vs `truncated`, stability choices
+- [Evaluation Report](docs/evaluation_report.md) — 300-episode DQN vs baselines, held-out profiles, and `w_challenge=0.0` ablation
+- [Interview Guide](docs/interview_guide.md) — technical talking points and trade-offs
+- [Project Roadmap & Decisions](TODO.md)
