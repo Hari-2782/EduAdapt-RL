@@ -42,10 +42,14 @@ Legend: `[x]` verified by an actual run; `[~]` implemented, validation blocked; 
 - [x] **T21 Schemas & ModelService.** Implemented Pydantic v2 validation (`[0, 1]`, finite checks) and `ModelService` (checkpoint & MLflow loading).
 - [x] **T22 FastAPI endpoints & tests.** Implemented `/health`, `/model-info`, `/recommend`, and `tests/test_api.py`.
 
-## Phases 7–8 (not started; need explicit approval)
+## Phase 7 — Docker, CI/CD and Monitoring
 
-- [ ] Phase 7: Docker, GitHub Actions, monitoring
-- [ ] Phase 8: documentation, demo, portfolio
+- [x] **T23 Operational monitoring.** Implemented `InferenceMonitor`, structured JSON logs, `/metrics`, and `/metrics/prometheus`.
+- [x] **T24 Docker & CI/CD.** Added `Dockerfile`, `.dockerignore`, `.github/workflows/ci.yml`, and `tests/test_monitoring.py`.
+
+## Phase 8 (not started; need explicit approval)
+
+- [ ] Phase 8: documentation, demo, portfolio polish
 
 ## Decisions log
 

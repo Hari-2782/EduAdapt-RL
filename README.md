@@ -7,8 +7,8 @@ exercise. **Phase 2** adds a PyTorch DQN agent, replay buffer, target network, a
 management. **Phase 4** adds baseline policies, multi-seed evaluation with variability (`mean ± std`),
 held-out synthetic student profiles, and reward ablation. **Phase 5** adds local MLflow
 experiment tracking and Model Registry support. **Phase 6** adds a FastAPI inference service
-(`/health`, `/model-info`, `/recommend`). Docker, CI/CD, and operational monitoring are later
-milestones and are **not** implemented yet.
+(`/health`, `/model-info`, `/recommend`). **Phase 7** adds Docker packaging, GitHub Actions CI,
+and operational monitoring (`/metrics`, `/metrics/prometheus`). Portfolio polish (Phase 8) is next.
 
 > **All data is synthetic.** Results from this simulator are not evidence of real-world
 > educational effectiveness. The learning dynamics and reward are experimental proxies and have

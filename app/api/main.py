@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import PlainTextResponse
 
+from app.api.monitoring import InferenceMonitor
 from app.api.schemas import (
     DIFFICULTY_LABELS,
     HealthResponse,
@@ -21,6 +25,7 @@ from app.rl.environment import OBSERVATION_FEATURES
 def create_app(service: ModelService | None = None) -> FastAPI:
     """Create and configure the FastAPI inference application."""
     state: dict[str, ModelService] = {}
+    monitor = InferenceMonitor()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -61,13 +66,30 @@ def create_app(service: ModelService | None = None) -> FastAPI:
 
     @application.post("/recommend", response_model=RecommendationResponse)
     def recommend(request: RecommendationRequest) -> RecommendationResponse:
+        start = time.perf_counter()
         svc = _get_service()
         if not svc.is_loaded:
+            monitor.record_error("model_not_loaded", (time.perf_counter() - start) * 1000.0)
             raise HTTPException(
                 status_code=503,
                 detail="Model not loaded. Set EDUADAPT_CHECKPOINT or EDUADAPT_MLFLOW_MODEL.",
             )
-        return svc.recommend(request)
+        resp = svc.recommend(request)
+        latency_ms = (time.perf_counter() - start) * 1000.0
+        monitor.record_success(
+            resp.difficulty_label,
+            latency_ms,
+            request.to_observation().tolist(),
+        )
+        return resp
+
+    @application.get("/metrics")
+    def metrics() -> dict[str, object]:
+        return asdict(monitor.snapshot())
+
+    @application.get("/metrics/prometheus", response_class=PlainTextResponse)
+    def metrics_prometheus() -> str:
+        return monitor.to_prometheus_text()
 
     return application
 
