@@ -32,9 +32,13 @@ Legend: `[x]` verified by an actual run; `[~]` implemented, validation blocked; 
 - [x] **T17 Multi-seed evaluation & held-out profiles.** Implemented `evaluate_policy_across_seeds`, `HELD_OUT_PROFILES`, `action_entropy`, and `format_comparison_table` (reporting mean ± std across seeds).
 - [x] **T18 CLI, reward ablation & tests.** Implemented `python -m app.evaluation` (with `--ablate-challenge`) and `tests/test_evaluation.py`.
 
-## Phases 5–8 (not started; need explicit approval)
+## Phase 5 — MLflow and Model Registry
 
-- [ ] Phase 5: MLflow tracking and registry
+- [x] **T19 MLflow dependency & tracker.** Added `mlflow>=2.14,<4` (`3.18.0` installed), `MLflowConfig`, `flatten_config`, and `log_training_run` (params, metrics, artifacts, PyTorch model).
+- [x] **T20 Model Registry & CLI.** Implemented `load_registered_q_network`, `python -m app.tracking`, and `tests/test_tracking.py`.
+
+## Phases 6–8 (not started; need explicit approval)
+
 - [ ] Phase 6: FastAPI inference service
 - [ ] Phase 7: Docker, GitHub Actions, monitoring
 - [ ] Phase 8: documentation, demo, portfolio

@@ -5,7 +5,8 @@ simulator and a Gymnasium environment in which an agent picks the difficulty (5 
 exercise. **Phase 2** adds a PyTorch DQN agent, replay buffer, target network, and checkpointing.
 **Phase 3** adds a reproducible YAML-configured training pipeline, diagnostics, and checkpoint
 management. **Phase 4** adds baseline policies, multi-seed evaluation with variability (`mean ± std`),
-held-out synthetic student profiles, and reward ablation. MLflow, FastAPI, and Docker are later
+held-out synthetic student profiles, and reward ablation. **Phase 5** adds local MLflow
+experiment tracking and Model Registry support. FastAPI, Docker, and CI/CD are later
 milestones and are **not** implemented yet.
 
 > **All data is synthetic.** Results from this simulator are not evidence of real-world
@@ -35,6 +36,9 @@ app/
     ├── baselines.py          # Random, FixedDifficulty, RuleBasedAdaptive policies
     ├── evaluator.py          # multi-seed eval, held-out profiles, action entropy
     └── __main__.py           # CLI: python -m app.evaluation
+└── tracking/
+    ├── mlflow_tracker.py     # MLflow experiment tracking & model registry
+    └── __main__.py           # CLI: python -m app.tracking
 configs/default.yaml          # default hyperparameters
 examples/random_rollout.py    # minimal runnable example
 tests/                        # pytest suite incl. Gymnasium check_env and DQN tests
