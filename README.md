@@ -4,7 +4,9 @@ An adaptive mathematics exercise recommendation project. **Phase 1** provides a 
 simulator and a Gymnasium environment in which an agent picks the difficulty (5 levels) of the next
 exercise. **Phase 2** adds a PyTorch DQN agent, replay buffer, target network, and checkpointing.
 **Phase 3** adds a reproducible YAML-configured training pipeline, diagnostics, and checkpoint
-management. Baselines, MLflow, and FastAPI are later milestones and are **not** implemented yet.
+management. **Phase 4** adds baseline policies, multi-seed evaluation with variability (`mean ± std`),
+held-out synthetic student profiles, and reward ablation. MLflow, FastAPI, and Docker are later
+milestones and are **not** implemented yet.
 
 > **All data is synthetic.** Results from this simulator are not evidence of real-world
 > educational effectiveness. The learning dynamics and reward are experimental proxies and have
@@ -29,6 +31,10 @@ app/
     ├── config.py             # YAML ExperimentConfig loader & validation
     ├── pipeline.py           # training loop, periodic eval, metrics & checkpoints
     └── __main__.py           # CLI: python -m app.training
+└── evaluation/
+    ├── baselines.py          # Random, FixedDifficulty, RuleBasedAdaptive policies
+    ├── evaluator.py          # multi-seed eval, held-out profiles, action entropy
+    └── __main__.py           # CLI: python -m app.evaluation
 configs/default.yaml          # default hyperparameters
 examples/random_rollout.py    # minimal runnable example
 tests/                        # pytest suite incl. Gymnasium check_env and DQN tests

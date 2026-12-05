@@ -26,9 +26,14 @@ Legend: `[x]` verified by an actual run; `[~]` implemented, validation blocked; 
 - [x] **T14 Training pipeline & diagnostics.** Implemented `run_training`, `evaluate_policy`, `config_snapshot.json`, `metrics.jsonl`, `summary.json`, and `best.pt`/`latest.pt` checkpointing.
 - [x] **T15 CLI & tests.** Implemented `python -m app.training` CLI and `tests/test_training.py`.
 
-## Phases 4–8 (not started; need explicit approval)
+## Phase 4 — Evaluation and Baseline Comparison
 
-- [ ] Phase 4: baselines (random, fixed, rule-based), multi-seed evaluation, held-out profiles
+- [x] **T16 Baselines.** Implemented `RandomPolicy`, `FixedDifficultyPolicy`, and observable-only `RuleBasedAdaptivePolicy`.
+- [x] **T17 Multi-seed evaluation & held-out profiles.** Implemented `evaluate_policy_across_seeds`, `HELD_OUT_PROFILES`, `action_entropy`, and `format_comparison_table` (reporting mean ± std across seeds).
+- [x] **T18 CLI, reward ablation & tests.** Implemented `python -m app.evaluation` (with `--ablate-challenge`) and `tests/test_evaluation.py`.
+
+## Phases 5–8 (not started; need explicit approval)
+
 - [ ] Phase 5: MLflow tracking and registry
 - [ ] Phase 6: FastAPI inference service
 - [ ] Phase 7: Docker, GitHub Actions, monitoring

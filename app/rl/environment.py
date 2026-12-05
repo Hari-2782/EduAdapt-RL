@@ -17,7 +17,12 @@ import numpy as np
 from gymnasium import spaces
 
 from app.rl.reward import RewardConfig, compute_reward
-from app.simulation.student_profiles import PROFILE_PRESETS, get_profile, sample_traits
+from app.simulation.student_profiles import (
+    PROFILE_PRESETS,
+    StudentProfile,
+    get_profile,
+    sample_traits,
+)
 from app.simulation.student_simulator import NUM_ACTIONS, SimulatorConfig, StudentSimulator
 
 OBSERVATION_FEATURES = (
@@ -125,7 +130,9 @@ class EduAdaptEnv(gym.Env):
         super().reset(seed=seed)
         cfg = self.config
         requested = (options or {}).get("profile")
-        if requested is not None:
+        if isinstance(requested, StudentProfile):
+            profile = requested
+        elif requested is not None:
             profile = get_profile(requested)
         else:
             idx = int(self.np_random.integers(len(cfg.profiles)))
