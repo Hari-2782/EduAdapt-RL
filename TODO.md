@@ -1,0 +1,39 @@
+# TODO
+
+Legend: `[x]` verified by an actual run; `[~]` implemented, validation blocked; `[ ]` not done.
+
+## Phase 1 — Simulator and Gymnasium environment
+
+- [x] **T1 Project setup.** AC: `uv sync` / `uv pip install` works; no Phase 2+ deps. Verified: installed `gymnasium 1.4.0`, `numpy 2.5.5`, `pytest 9.2.0`, `ruff 0.17.6` into Python 3.12.10 `.venv`.
+- [x] **T2 Profiles.** AC: 3 presets build; invalid values raise; same seed → same traits. Verified by `tests/test_student_profiles.py`.
+- [x] **T3 Simulator.** AC: p ∈ [g, 1]; attempts in [1, K]; finite positive time; monotone in difficulty; reproducible. Verified by `tests/test_student_simulator.py`.
+- [x] **T4 Learning dynamics.** AC: mastery in [0, 1] over grid; peak near target gap; give-up gives no gain. Verified by `tests/test_learning_dynamics.py`.
+- [x] **T5 Reward.** AC: finite components; total = sum; weights scale terms; easy < productive. Verified by `tests/test_reward.py`.
+- [x] **T6 Environment.** AC: contract types; obs in space and float32; truncation exactly at max_steps; invalid actions raise; reproducible; `check_env` passes. Verified by `tests/test_environment.py`.
+- [x] **T7 Documentation.** README, docs/phase1_design.md, TODO.md written.
+- [x] **T8 Validation.** AC: `pytest -q` (53 passed), `ruff check .` (passed), `ruff format --check .` (18 files formatted), and `examples/random_rollout.py` all pass.
+
+## Phases 2–8 (not started; need explicit approval)
+
+- [ ] Phase 2: PyTorch DQN, replay buffer, target network, epsilon-greedy
+- [ ] Phase 3: training pipeline, configs (YAML), checkpoints
+- [ ] Phase 4: baselines (random, fixed, rule-based), multi-seed evaluation, held-out profiles
+- [ ] Phase 5: MLflow tracking and registry
+- [ ] Phase 6: FastAPI inference service
+- [ ] Phase 7: Docker, GitHub Actions, monitoring
+- [ ] Phase 8: documentation, demo, portfolio
+
+## Decisions log
+
+- uv as dependency manager; Python 3.12 pinned, `requires-python >=3.11`.
+- Dataclass configs now; YAML deferred to Phase 3 (avoids an unneeded PyYAML dependency).
+- Mastery estimate in the observation is an Elo-style estimator from observable answers only.
+- Termination = simulated disengagement only; time limit = truncation.
+- Reward: 5 logged components; challenge term overlaps with learning gain by design.
+
+## Open issues
+
+- Challenge and learning-gain terms use hidden simulator truth (simulation-only).
+- Parameters uncalibrated; sanity checks only.
+- Partial observability may limit a feed-forward agent.
+- On Windows machines with Smart App Control, create `.venv` with `python -m venv .venv` (signed python.org installer) rather than `uv venv` (whose unsigned shim is blocked).
