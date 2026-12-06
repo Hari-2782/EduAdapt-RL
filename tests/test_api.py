@@ -17,6 +17,10 @@ VALID_PAYLOAD = {
 def test_health_and_503_when_model_not_loaded():
     app = create_app(ModelService(model=None, model_source=None))
     with TestClient(app) as client:
+        root = client.get("/", follow_redirects=False)
+        assert root.status_code == 307
+        assert root.headers["location"] == "/docs"
+
         health = client.get("/health")
         assert health.status_code == 200
         assert health.json()["model_loaded"] is False
@@ -36,6 +40,10 @@ def test_recommend_from_checkpoint(tmp_path):
     app = create_app(service)
 
     with TestClient(app) as client:
+        root = client.get("/", follow_redirects=False)
+        assert root.status_code == 307
+        assert root.headers["location"] == "/docs"
+
         health = client.get("/health")
         assert health.status_code == 200
         assert health.json()["model_loaded"] is True

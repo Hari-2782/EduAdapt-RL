@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, RedirectResponse
 
 from app.api.monitoring import InferenceMonitor
 from app.api.schemas import (
@@ -44,6 +44,10 @@ def create_app(service: ModelService | None = None) -> FastAPI:
 
     def _get_service() -> ModelService:
         return state.get("service") or ModelService()
+
+    @application.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        return RedirectResponse(url="/docs")
 
     @application.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
