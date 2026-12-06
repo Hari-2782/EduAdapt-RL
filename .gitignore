@@ -13,3 +13,4 @@ mlruns/
 *.pth
 checkpoints/
 experiments/
+data/

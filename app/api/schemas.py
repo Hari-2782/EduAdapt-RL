@@ -74,3 +74,12 @@ class ModelInfoResponse(BaseModel):
     observation_features: list[str]
     action_labels: dict[int, str]
     synthetic_disclaimer: str = SYNTHETIC_DISCLAIMER
+
+
+class TutorAnswerRequest(BaseModel):
+    """Submitted answer from a real client during a tutoring session."""
+
+    session_id: str = Field(..., min_length=1)
+    answer: int | None = None
+    response_time_seconds: float = Field(default=5.0, ge=0.0, le=3600.0)
+    give_up: bool = False

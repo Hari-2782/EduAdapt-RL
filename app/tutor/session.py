@@ -1,0 +1,190 @@
+"""Real client session state, Elo mastery tracking, and SQLite persistence."""
+
+from __future__ import annotations
+
+import math
+import sqlite3
+import uuid
+from collections import deque
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from app.rl.environment import EnvConfig
+from app.tutor.exercises import MathExercise, generate_exercise
+
+
+def _sigmoid(x: float) -> float:
+    if x >= 0:
+        return 1.0 / (1.0 + math.exp(-x))
+    e = math.exp(x)
+    return e / (1.0 + e)
+
+
+@dataclass
+class ClientSession:
+    """Tracks one real user's observable history (matching ``OBSERVATION_FEATURES``)."""
+
+    session_id: str
+    config: EnvConfig = field(default_factory=EnvConfig)
+    est_mastery: float = 0.5
+    outcomes: deque[int] = field(default_factory=lambda: deque(maxlen=5))
+    last_time_seconds: float = 0.0
+    prev_difficulty: float = 0.5
+    consecutive_incorrect: int = 0
+    prev_attempts: int = 0
+    step_count: int = 0
+    current_exercise: MathExercise | None = None
+    current_attempts: int = 0
+
+    def to_observation(self) -> np.ndarray:
+        cfg = self.config
+        acc = sum(self.outcomes) / len(self.outcomes) if self.outcomes else 0.5
+        k = cfg.simulator.max_attempts
+        attempts = (self.prev_attempts - 1) / (k - 1) if (k > 1 and self.prev_attempts > 0) else 0.0
+        obs = np.array(
+            [
+                self.est_mastery,
+                acc,
+                min(self.last_time_seconds / cfg.max_response_time_seconds, 1.0),
+                self.prev_difficulty,
+                min(self.consecutive_incorrect, cfg.consecutive_incorrect_cap)
+                / cfg.consecutive_incorrect_cap,
+                attempts,
+            ],
+            dtype=np.float64,
+        )
+        return np.clip(obs, 0.0, 1.0).astype(np.float32)
+
+    @property
+    def recent_accuracy(self) -> float:
+        return sum(self.outcomes) / len(self.outcomes) if self.outcomes else 0.5
+
+    def start_exercise(self, difficulty: int) -> MathExercise:
+        ex = generate_exercise(difficulty)
+        self.current_exercise = ex
+        self.current_attempts = 0
+        return ex
+
+    def submit_answer(
+        self,
+        answer: int | None,
+        response_time_seconds: float,
+        *,
+        give_up: bool = False,
+    ) -> dict[str, object]:
+        if self.current_exercise is None:
+            raise RuntimeError("No active exercise in session")
+
+        ex = self.current_exercise
+        max_attempts = self.config.simulator.max_attempts
+        self.current_attempts += 1
+        correct = (not give_up) and (answer is not None) and (int(answer) == ex.answer)
+
+        finished = correct or give_up or (self.current_attempts >= max_attempts)
+        if not finished:
+            return {
+                "correct": False,
+                "finished_exercise": False,
+                "attempts_used": self.current_attempts,
+                "attempts_left": max_attempts - self.current_attempts,
+            }
+
+        sim_cfg = self.config.simulator
+        g = sim_cfg.guess_probability
+        p_hat = g + (1.0 - g) * _sigmoid(
+            sim_cfg.slope * (self.est_mastery - sim_cfg.difficulty_levels[ex.difficulty])
+        )
+        self.est_mastery = float(
+            np.clip(
+                self.est_mastery + self.config.elo_learning_rate * (float(correct) - p_hat),
+                0.0,
+                1.0,
+            )
+        )
+        self.outcomes.append(int(correct))
+        self.last_time_seconds = max(0.0, float(response_time_seconds))
+        self.prev_difficulty = ex.difficulty / 4.0
+        self.consecutive_incorrect = 0 if correct else self.consecutive_incorrect + 1
+        self.prev_attempts = self.current_attempts
+        self.step_count += 1
+        self.current_exercise = None
+
+        return {
+            "correct": correct,
+            "finished_exercise": True,
+            "correct_answer": ex.answer,
+            "attempts_used": self.current_attempts,
+            "attempts_left": 0,
+            "difficulty": ex.difficulty,
+            "difficulty_label": ex.difficulty_label,
+            "prompt": ex.prompt,
+        }
+
+
+class SessionStore:
+    """In-memory active sessions + SQLite persistence for completed exercises."""
+
+    def __init__(self, db_path: str | Path = "data/client_sessions.db") -> None:
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._sessions: dict[str, ClientSession] = {}
+        self._init_db()
+
+    def _init_db(self) -> None:
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS interactions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    session_id TEXT NOT NULL,
+                    step INTEGER NOT NULL,
+                    difficulty INTEGER NOT NULL,
+                    prompt TEXT NOT NULL,
+                    correct INTEGER NOT NULL,
+                    attempts_used INTEGER NOT NULL,
+                    response_time_seconds REAL NOT NULL,
+                    est_mastery_after REAL NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+
+    def create_session(self) -> ClientSession:
+        sid = uuid.uuid4().hex[:12]
+        sess = ClientSession(session_id=sid)
+        self._sessions[sid] = sess
+        return sess
+
+    def get(self, session_id: str) -> ClientSession | None:
+        return self._sessions.get(session_id)
+
+    def log_interaction(
+        self,
+        session: ClientSession,
+        difficulty: int,
+        prompt: str,
+        correct: bool,
+        attempts_used: int,
+        response_time_seconds: float,
+    ) -> None:
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute(
+                """
+                INSERT INTO interactions (
+                    session_id, step, difficulty, prompt, correct,
+                    attempts_used, response_time_seconds, est_mastery_after
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    session.session_id,
+                    session.step_count,
+                    difficulty,
+                    prompt,
+                    int(correct),
+                    attempts_used,
+                    float(response_time_seconds),
+                    session.est_mastery,
+                ),
+            )

@@ -19,17 +19,23 @@ from app.api.schemas import (
     ModelInfoResponse,
     RecommendationRequest,
     RecommendationResponse,
+    TutorAnswerRequest,
 )
 from app.api.service import ModelService
 from app.rl.environment import OBSERVATION_FEATURES, EduAdaptEnv
+from app.tutor.session import SessionStore
 
 _INDEX_HTML = Path(__file__).parent / "static" / "index.html"
 
 
-def create_app(service: ModelService | None = None) -> FastAPI:
+def create_app(
+    service: ModelService | None = None,
+    session_db_path: str | Path = "data/client_sessions.db",
+) -> FastAPI:
     """Create and configure the FastAPI inference application."""
-    state: dict[str, ModelService] = {}
+    state: dict[str, Any] = {}
     monitor = InferenceMonitor()
+    session_store = SessionStore(db_path=session_db_path)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -52,6 +58,99 @@ def create_app(service: ModelService | None = None) -> FastAPI:
     @application.get("/", include_in_schema=False, response_class=HTMLResponse)
     def root() -> HTMLResponse:
         return HTMLResponse(_INDEX_HTML.read_text(encoding="utf-8"))
+
+    def _recommend_from_obs(svc: ModelService, obs_list: list[float]) -> RecommendationResponse:
+        req = RecommendationRequest(**dict(zip(OBSERVATION_FEATURES, obs_list, strict=True)))
+        start = time.perf_counter()
+        rec = svc.recommend(req)
+        monitor.record_success(
+            rec.difficulty_label, (time.perf_counter() - start) * 1000.0, obs_list
+        )
+        return rec
+
+    @application.post("/tutor/start")
+    def tutor_start() -> dict[str, Any]:
+        svc = _get_service()
+        if not svc.is_loaded:
+            raise HTTPException(
+                status_code=503,
+                detail="Model not loaded. Set EDUADAPT_CHECKPOINT or EDUADAPT_MLFLOW_MODEL.",
+            )
+        sess = session_store.create_session()
+        obs = sess.to_observation().tolist()
+        rec = _recommend_from_obs(svc, obs)
+        ex = sess.start_exercise(rec.action)
+        return {
+            "session_id": sess.session_id,
+            "step": sess.step_count + 1,
+            "estimated_mastery": sess.est_mastery,
+            "recent_accuracy": sess.recent_accuracy,
+            "consecutive_incorrect": sess.consecutive_incorrect,
+            "q_values": rec.q_values,
+            "model_source": rec.model_source,
+            "exercise": {
+                "exercise_id": ex.exercise_id,
+                "difficulty": ex.difficulty,
+                "difficulty_label": ex.difficulty_label,
+                "prompt": ex.prompt,
+                "attempts_left": sess.config.simulator.max_attempts,
+            },
+        }
+
+    @application.post("/tutor/answer")
+    def tutor_answer(payload: TutorAnswerRequest) -> dict[str, Any]:
+        svc = _get_service()
+        if not svc.is_loaded:
+            raise HTTPException(
+                status_code=503,
+                detail="Model not loaded. Set EDUADAPT_CHECKPOINT or EDUADAPT_MLFLOW_MODEL.",
+            )
+        sess = session_store.get(payload.session_id)
+        if sess is None:
+            raise HTTPException(status_code=404, detail="Session not found")
+        if sess.current_exercise is None:
+            raise HTTPException(status_code=400, detail="No active exercise in session")
+
+        outcome = sess.submit_answer(
+            payload.answer, payload.response_time_seconds, give_up=payload.give_up
+        )
+        if not outcome["finished_exercise"]:
+            return {
+                **outcome,
+                "session_id": sess.session_id,
+                "estimated_mastery": sess.est_mastery,
+                "recent_accuracy": sess.recent_accuracy,
+                "consecutive_incorrect": sess.consecutive_incorrect,
+            }
+
+        session_store.log_interaction(
+            session=sess,
+            difficulty=int(outcome["difficulty"]),
+            prompt=str(outcome["prompt"]),
+            correct=bool(outcome["correct"]),
+            attempts_used=int(outcome["attempts_used"]),
+            response_time_seconds=payload.response_time_seconds,
+        )
+        obs = sess.to_observation().tolist()
+        rec = _recommend_from_obs(svc, obs)
+        next_ex = sess.start_exercise(rec.action)
+        return {
+            **outcome,
+            "session_id": sess.session_id,
+            "step": sess.step_count + 1,
+            "estimated_mastery": sess.est_mastery,
+            "recent_accuracy": sess.recent_accuracy,
+            "consecutive_incorrect": sess.consecutive_incorrect,
+            "q_values": rec.q_values,
+            "model_source": rec.model_source,
+            "next_exercise": {
+                "exercise_id": next_ex.exercise_id,
+                "difficulty": next_ex.difficulty,
+                "difficulty_label": next_ex.difficulty_label,
+                "prompt": next_ex.prompt,
+                "attempts_left": sess.config.simulator.max_attempts,
+            },
+        }
 
     @application.post("/simulate/start", include_in_schema=False)
     def simulate_start(profile: str = "intermediate", seed: int = 0) -> dict[str, Any]:
