@@ -17,9 +17,9 @@ VALID_PAYLOAD = {
 def test_health_and_503_when_model_not_loaded():
     app = create_app(ModelService(model=None, model_source=None))
     with TestClient(app) as client:
-        root = client.get("/", follow_redirects=False)
-        assert root.status_code == 307
-        assert root.headers["location"] == "/docs"
+        root = client.get("/")
+        assert root.status_code == 200
+        assert "EduAdapt RL" in root.text
 
         health = client.get("/health")
         assert health.status_code == 200
@@ -40,9 +40,9 @@ def test_recommend_from_checkpoint(tmp_path):
     app = create_app(service)
 
     with TestClient(app) as client:
-        root = client.get("/", follow_redirects=False)
-        assert root.status_code == 307
-        assert root.headers["location"] == "/docs"
+        root = client.get("/")
+        assert root.status_code == 200
+        assert "EduAdapt RL" in root.text
 
         health = client.get("/health")
         assert health.status_code == 200
@@ -71,3 +71,19 @@ def test_recommend_validation_errors():
 
         missing = {"estimated_mastery": 0.5}
         assert client.post("/recommend", json=missing).status_code == 422
+
+
+def test_simulate_session_endpoints():
+    agent = DQNAgent(DQNConfig(seed=0))
+    app = create_app(ModelService(model=agent.q_net, model_source="in-memory"))
+
+    with TestClient(app) as client:
+        start = client.post("/simulate/start?profile=beginner&seed=0")
+        assert start.status_code == 200
+        assert start.json()["profile"] == "beginner"
+
+        step = client.post("/simulate/step")
+        assert step.status_code == 200
+        data = step.json()
+        assert data["step"] == 1
+        assert 0 <= data["action"] <= 4
