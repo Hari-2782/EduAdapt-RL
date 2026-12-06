@@ -20,6 +20,7 @@ from app.api.schemas import (
     RecommendationRequest,
     RecommendationResponse,
     TutorAnswerRequest,
+    TutorHintRequest,
 )
 from app.api.service import ModelService
 from app.rl.environment import OBSERVATION_FEATURES, EduAdaptEnv
@@ -69,14 +70,17 @@ def create_app(
         return rec
 
     @application.post("/tutor/start")
-    def tutor_start() -> dict[str, Any]:
+    def tutor_start(topic: str = "auto") -> dict[str, Any]:
         svc = _get_service()
         if not svc.is_loaded:
             raise HTTPException(
                 status_code=503,
                 detail="Model not loaded. Set EDUADAPT_CHECKPOINT or EDUADAPT_MLFLOW_MODEL.",
             )
-        sess = session_store.create_session()
+        try:
+            sess = session_store.create_session(topic=topic)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         obs = sess.to_observation().tolist()
         rec = _recommend_from_obs(svc, obs)
         ex = sess.start_exercise(rec.action)
@@ -84,17 +88,35 @@ def create_app(
             "session_id": sess.session_id,
             "step": sess.step_count + 1,
             "estimated_mastery": sess.est_mastery,
+            "topic_mastery": sess.knowledge.snapshot(),
             "recent_accuracy": sess.recent_accuracy,
             "consecutive_incorrect": sess.consecutive_incorrect,
             "q_values": rec.q_values,
             "model_source": rec.model_source,
             "exercise": {
                 "exercise_id": ex.exercise_id,
+                "topic": ex.topic,
                 "difficulty": ex.difficulty,
                 "difficulty_label": ex.difficulty_label,
                 "prompt": ex.prompt,
                 "attempts_left": sess.config.simulator.max_attempts,
             },
+        }
+
+    @application.post("/tutor/hint")
+    def tutor_hint(payload: TutorHintRequest) -> dict[str, Any]:
+        sess = session_store.get(payload.session_id)
+        if sess is None:
+            raise HTTPException(status_code=404, detail="Session not found")
+        if sess.current_exercise is None:
+            raise HTTPException(status_code=400, detail="No active exercise in session")
+        ex = sess.current_exercise
+        return {
+            "session_id": sess.session_id,
+            "exercise_id": ex.exercise_id,
+            "topic": ex.topic,
+            "difficulty_label": ex.difficulty_label,
+            "hint": ex.hint,
         }
 
     @application.post("/tutor/answer")
@@ -119,17 +141,20 @@ def create_app(
                 **outcome,
                 "session_id": sess.session_id,
                 "estimated_mastery": sess.est_mastery,
+                "topic_mastery": sess.knowledge.snapshot(),
                 "recent_accuracy": sess.recent_accuracy,
                 "consecutive_incorrect": sess.consecutive_incorrect,
             }
 
         session_store.log_interaction(
             session=sess,
+            topic=str(outcome["topic"]),
             difficulty=int(outcome["difficulty"]),
             prompt=str(outcome["prompt"]),
             correct=bool(outcome["correct"]),
             attempts_used=int(outcome["attempts_used"]),
             response_time_seconds=payload.response_time_seconds,
+            bkt_mastery_after=float(outcome["bkt_mastery_after"]),
         )
         obs = sess.to_observation().tolist()
         rec = _recommend_from_obs(svc, obs)
@@ -139,12 +164,14 @@ def create_app(
             "session_id": sess.session_id,
             "step": sess.step_count + 1,
             "estimated_mastery": sess.est_mastery,
+            "topic_mastery": sess.knowledge.snapshot(),
             "recent_accuracy": sess.recent_accuracy,
             "consecutive_incorrect": sess.consecutive_incorrect,
             "q_values": rec.q_values,
             "model_source": rec.model_source,
             "next_exercise": {
                 "exercise_id": next_ex.exercise_id,
+                "topic": next_ex.topic,
                 "difficulty": next_ex.difficulty,
                 "difficulty_label": next_ex.difficulty_label,
                 "prompt": next_ex.prompt,

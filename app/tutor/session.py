@@ -1,4 +1,4 @@
-"""Real client session state, Elo mastery tracking, and SQLite persistence."""
+"""Real client session state, BKT topic mastery, and SQLite persistence."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
+from app.knowledge.bkt import TOPICS, TopicKnowledgeModel
 from app.rl.environment import EnvConfig
 from app.tutor.exercises import MathExercise, generate_exercise
 
@@ -24,10 +25,12 @@ def _sigmoid(x: float) -> float:
 
 @dataclass
 class ClientSession:
-    """Tracks one real user's observable history (matching ``OBSERVATION_FEATURES``)."""
+    """Tracks one real user's observable history and per-topic BKT mastery."""
 
     session_id: str
+    selected_topic: str = "auto"
     config: EnvConfig = field(default_factory=EnvConfig)
+    knowledge: TopicKnowledgeModel = field(default_factory=TopicKnowledgeModel)
     est_mastery: float = 0.5
     outcomes: deque[int] = field(default_factory=lambda: deque(maxlen=5))
     last_time_seconds: float = 0.0
@@ -37,6 +40,17 @@ class ClientSession:
     step_count: int = 0
     current_exercise: MathExercise | None = None
     current_attempts: int = 0
+
+    def __post_init__(self) -> None:
+        if self.selected_topic != "auto" and self.selected_topic not in TOPICS:
+            raise ValueError(
+                f"Unknown topic {self.selected_topic!r}. Expected 'auto' or one of {TOPICS}"
+            )
+
+    def pick_topic(self) -> str:
+        if self.selected_topic != "auto":
+            return self.selected_topic
+        return self.knowledge.lowest_topic()
 
     def to_observation(self) -> np.ndarray:
         cfg = self.config
@@ -61,8 +75,9 @@ class ClientSession:
     def recent_accuracy(self) -> float:
         return sum(self.outcomes) / len(self.outcomes) if self.outcomes else 0.5
 
-    def start_exercise(self, difficulty: int) -> MathExercise:
-        ex = generate_exercise(difficulty)
+    def start_exercise(self, difficulty: int, topic: str | None = None) -> MathExercise:
+        chosen_topic = topic or self.pick_topic()
+        ex = generate_exercise(difficulty, topic=chosen_topic)
         self.current_exercise = ex
         self.current_attempts = 0
         return ex
@@ -103,6 +118,8 @@ class ClientSession:
                 1.0,
             )
         )
+        bkt_after = self.knowledge.update(ex.topic, correct)
+
         self.outcomes.append(int(correct))
         self.last_time_seconds = max(0.0, float(response_time_seconds))
         self.prev_difficulty = ex.difficulty / 4.0
@@ -115,8 +132,11 @@ class ClientSession:
             "correct": correct,
             "finished_exercise": True,
             "correct_answer": ex.answer,
+            "worked_solution": ex.worked_solution,
             "attempts_used": self.current_attempts,
             "attempts_left": 0,
+            "topic": ex.topic,
+            "bkt_mastery_after": bkt_after,
             "difficulty": ex.difficulty,
             "difficulty_label": ex.difficulty_label,
             "prompt": ex.prompt,
@@ -140,20 +160,32 @@ class SessionStore:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     session_id TEXT NOT NULL,
                     step INTEGER NOT NULL,
+                    topic TEXT NOT NULL DEFAULT 'arithmetic',
                     difficulty INTEGER NOT NULL,
                     prompt TEXT NOT NULL,
                     correct INTEGER NOT NULL,
                     attempts_used INTEGER NOT NULL,
                     response_time_seconds REAL NOT NULL,
                     est_mastery_after REAL NOT NULL,
+                    bkt_mastery_after REAL NOT NULL DEFAULT 0.3,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
                 """
             )
+            cols = {row[1] for row in conn.execute("PRAGMA table_info(interactions)").fetchall()}
+            if "topic" not in cols:
+                conn.execute(
+                    "ALTER TABLE interactions ADD COLUMN topic TEXT NOT NULL DEFAULT 'arithmetic'"
+                )
+            if "bkt_mastery_after" not in cols:
+                conn.execute(
+                    "ALTER TABLE interactions ADD COLUMN "
+                    "bkt_mastery_after REAL NOT NULL DEFAULT 0.3"
+                )
 
-    def create_session(self) -> ClientSession:
+    def create_session(self, topic: str = "auto") -> ClientSession:
         sid = uuid.uuid4().hex[:12]
-        sess = ClientSession(session_id=sid)
+        sess = ClientSession(session_id=sid, selected_topic=topic)
         self._sessions[sid] = sess
         return sess
 
@@ -163,28 +195,32 @@ class SessionStore:
     def log_interaction(
         self,
         session: ClientSession,
+        topic: str,
         difficulty: int,
         prompt: str,
         correct: bool,
         attempts_used: int,
         response_time_seconds: float,
+        bkt_mastery_after: float,
     ) -> None:
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
                 """
                 INSERT INTO interactions (
-                    session_id, step, difficulty, prompt, correct,
-                    attempts_used, response_time_seconds, est_mastery_after
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    session_id, step, topic, difficulty, prompt, correct,
+                    attempts_used, response_time_seconds, est_mastery_after, bkt_mastery_after
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     session.session_id,
                     session.step_count,
+                    topic,
                     difficulty,
                     prompt,
                     int(correct),
                     attempts_used,
                     float(response_time_seconds),
                     session.est_mastery,
+                    float(bkt_mastery_after),
                 ),
             )

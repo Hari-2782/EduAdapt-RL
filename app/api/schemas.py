@@ -83,3 +83,9 @@ class TutorAnswerRequest(BaseModel):
     answer: int | None = None
     response_time_seconds: float = Field(default=5.0, ge=0.0, le=3600.0)
     give_up: bool = False
+
+
+class TutorHintRequest(BaseModel):
+    """Request a hint for the current exercise in a tutoring session."""
+
+    session_id: str = Field(..., min_length=1)

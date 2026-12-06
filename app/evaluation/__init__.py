@@ -1,6 +1,7 @@
 """Baseline policies and multi-seed evaluation harness."""
 
 from app.evaluation.baselines import (
+    BKTAdaptivePolicy,
     FixedDifficultyPolicy,
     Policy,
     RandomPolicy,
@@ -18,6 +19,7 @@ from app.evaluation.evaluator import (
 
 __all__ = [
     "HELD_OUT_PROFILES",
+    "BKTAdaptivePolicy",
     "FixedDifficultyPolicy",
     "MetricStats",
     "Policy",

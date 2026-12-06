@@ -10,6 +10,7 @@ from typing import Protocol
 
 import numpy as np
 
+from app.knowledge.bkt import BKTParams, update_bkt_mastery
 from app.simulation.student_simulator import NUM_ACTIONS
 
 
@@ -87,3 +88,34 @@ class RuleBasedAdaptivePolicy:
             best_action = min(len(self.difficulty_levels) - 1, best_action + 1)
 
         return int(best_action)
+
+
+class BKTAdaptivePolicy:
+    """BKT-driven baseline that infers mastery from observable outcomes."""
+
+    def __init__(
+        self,
+        params: BKTParams | None = None,
+        difficulty_levels: tuple[float, ...] = (0.1, 0.3, 0.5, 0.7, 0.9),
+        target_gap: float = 0.08,
+    ) -> None:
+        self.params = params or BKTParams()
+        self.difficulty_levels = difficulty_levels
+        self.target_gap = target_gap
+        self._mastery = self.params.p_init
+
+    def select_action(self, obs: np.ndarray, *, evaluate: bool = True) -> int:
+        # obs[2] == 0.0 on the reset step before any answer has been observed.
+        if float(obs[2]) == 0.0 and float(obs[3]) == 0.5:
+            self._mastery = self.params.p_init
+        else:
+            last_correct = float(obs[4]) == 0.0
+            self._mastery = update_bkt_mastery(self._mastery, last_correct, self.params)
+
+        target_diff = self._mastery + self.target_gap
+        return int(
+            min(
+                range(len(self.difficulty_levels)),
+                key=lambda i: abs(self.difficulty_levels[i] - target_diff),
+            )
+        )
