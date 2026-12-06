@@ -134,6 +134,7 @@
 
     <div class="tabs">
       <button class="tab-btn active" data-tab="tutor">Student Tutor</button>
+      <button class="tab-btn" data-tab="assessment">Assessments (Pre / Post / Retention)</button>
       <button class="tab-btn" data-tab="inspector">RL &amp; MLOps Inspector</button>
     </div>
 
@@ -207,7 +208,30 @@
       </section>
     </div>
 
-    <!-- TAB 2: RL & MLOPS INSPECTOR -->
+    <!-- TAB 2: ASSESSMENTS -->
+    <div id="tab-assessment" style="display:none;">
+      <section class="card">
+        <div class="row" style="justify-content: space-between;">
+          <h2 style="margin:0;">Pre-Test, Post-Test &amp; Delayed Retention</h2>
+          <div class="row">
+            <select id="a-phase">
+              <option value="pre_test">Pre-Test (Baseline)</option>
+              <option value="post_test">Post-Test (After Practice)</option>
+              <option value="retention_test">Delayed Retention Test</option>
+            </select>
+            <button id="btn-assess-start">Start 4-Topic Assessment</button>
+          </div>
+        </div>
+        <div class="subtitle" style="margin-top: 8px;">No hints or worked solutions are shown during assessments.</div>
+        <div id="assess-questions" style="margin-top: 14px;"></div>
+        <div class="row" style="margin-top: 12px;">
+          <button id="btn-assess-submit" style="display:none;">Submit Assessment</button>
+        </div>
+        <div id="assess-result" class="summary-box"></div>
+      </section>
+    </div>
+
+    <!-- TAB 3: RL & MLOPS INSPECTOR -->
     <div id="tab-inspector" style="display:none;">
       <div class="card">
         <h2>Live Session DQN Q-Values</h2>
@@ -274,6 +298,7 @@
         btn.classList.add("active");
         const target = btn.dataset.tab;
         document.getElementById("tab-tutor").style.display = target === "tutor" ? "block" : "none";
+        document.getElementById("tab-assessment").style.display = target === "assessment" ? "block" : "none";
         document.getElementById("tab-inspector").style.display = target === "inspector" ? "block" : "none";
       });
     });
@@ -464,7 +489,8 @@
       const d = await res.json();
 
       if (!d.finished_exercise) {
-        fb.textContent = `Not quite — try again! (${d.attempts_left} attempt(s) left)`;
+        const diag = d.misconception ? ` ${d.misconception}` : "";
+        fb.textContent = `Not quite (${d.attempts_left} attempt(s) left).${diag}`;
         fb.className = "feedback warn";
         renderAttemptDots(d.attempts_left);
         document.getElementById("t-answer").select();
@@ -479,7 +505,8 @@
         fb.textContent = `Correct! (${d.worked_solution}) — Next: ${d.next_exercise.topic} [${d.next_exercise.difficulty_label}]`;
         fb.className = "feedback ok";
       } else {
-        fb.textContent = `Solution: ${d.worked_solution} — Next: ${d.next_exercise.topic} [${d.next_exercise.difficulty_label}]`;
+        const diag = d.misconception ? ` ${d.misconception}` : "";
+        fb.textContent = `${diag} Solution: ${d.worked_solution} — Next: ${d.next_exercise.topic} [${d.next_exercise.difficulty_label}]`;
         fb.className = "feedback err";
       }
 
@@ -538,6 +565,51 @@
     });
 
     document.getElementById("btn-refresh-metrics").addEventListener("click", loadHealthAndMetrics);
+
+    // --- Assessments (Pre / Post / Retention) ---
+    let activeAssessmentId = null;
+    let activeAssessmentTopics = [];
+    document.getElementById("btn-assess-start").addEventListener("click", async () => {
+      const phase = document.getElementById("a-phase").value;
+      const sid = sessionId || "default";
+      const res = await fetch(`/assessment/start?session_id=${encodeURIComponent(sid)}&phase=${encodeURIComponent(phase)}`, { method: "POST" });
+      if (!res.ok) { showError(await extractError(res)); return; }
+      const d = await res.json();
+      activeAssessmentId = d.assessment_id;
+      activeAssessmentTopics = d.questions.map(q => q.topic);
+      document.getElementById("assess-result").style.display = "none";
+      document.getElementById("assess-questions").innerHTML = d.questions.map(q => `
+        <div class="prompt-box" style="padding: 12px; margin: 10px 0;">
+          <div class="subtitle">${q.topic} (${q.difficulty_label})</div>
+          <div style="font-size: 1.2rem; font-weight: 700; margin: 4px 0 8px;">${q.prompt}</div>
+          <input id="assess-${q.topic}" type="text" inputmode="numeric" placeholder="Integer answer..." style="width: 180px;" />
+        </div>
+      `).join("");
+      document.getElementById("btn-assess-submit").style.display = "inline-block";
+    });
+
+    document.getElementById("btn-assess-submit").addEventListener("click", async () => {
+      if (!activeAssessmentId) return;
+      const answers = {};
+      for (const topic of activeAssessmentTopics) {
+        const raw = document.getElementById(`assess-${topic}`).value.trim();
+        answers[topic] = /^-?\d+$/.test(raw) ? parseInt(raw, 10) : null;
+      }
+      const res = await fetch("/assessment/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assessment_id: activeAssessmentId, answers }),
+      });
+      if (!res.ok) { showError(await extractError(res)); return; }
+      const d = await res.json();
+      document.getElementById("btn-assess-submit").style.display = "none";
+      const gainText = d.pre_to_post_gain !== null ? ` | Pre→Post Gain: ${(d.pre_to_post_gain * 100).toFixed(0)}%` : "";
+      const box = document.getElementById("assess-result");
+      box.innerHTML = `<strong>${d.phase} Score: ${Math.round(d.score * 100)}% (${d.correct_count}/${d.total_questions})${gainText}</strong><br/>` +
+        d.details.map(x => `<span class="subtitle">${x.topic}: ${x.correct ? "Correct" : `Missed (ans: ${x.correct_answer})`}</span>`).join(" · ");
+      box.style.display = "block";
+    });
+
     loadHealthAndMetrics();
     restoreSessionIfAny();
   </script>

@@ -89,3 +89,10 @@ class TutorHintRequest(BaseModel):
     """Request a hint for the current exercise in a tutoring session."""
 
     session_id: str = Field(..., min_length=1)
+
+
+class AssessmentSubmitRequest(BaseModel):
+    """Submitted answers for a 4-topic pre-test, post-test, or retention test."""
+
+    assessment_id: str = Field(..., min_length=1)
+    answers: dict[str, int | None]

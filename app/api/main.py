@@ -15,6 +15,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 from app.api.monitoring import InferenceMonitor
 from app.api.schemas import (
     DIFFICULTY_LABELS,
+    AssessmentSubmitRequest,
     HealthResponse,
     ModelInfoResponse,
     RecommendationRequest,
@@ -23,6 +24,7 @@ from app.api.schemas import (
     TutorHintRequest,
 )
 from app.api.service import ModelService
+from app.assessment import AssessmentStore
 from app.rl.environment import OBSERVATION_FEATURES, EduAdaptEnv
 from app.tutor.session import SessionStore
 
@@ -37,6 +39,7 @@ def create_app(
     state: dict[str, Any] = {}
     monitor = InferenceMonitor()
     session_store = SessionStore(db_path=session_db_path)
+    assessment_store = AssessmentStore(db_path=session_db_path)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -313,6 +316,37 @@ def create_app(
     @application.get("/metrics/prometheus", response_class=PlainTextResponse)
     def metrics_prometheus() -> str:
         return monitor.to_prometheus_text()
+
+    @application.post("/assessment/start")
+    def assessment_start(
+        session_id: str = "default", phase: str = "pre_test", difficulty: int = 2
+    ) -> dict[str, Any]:
+        try:
+            quiz = assessment_store.start_quiz(
+                session_id=session_id, phase=phase, difficulty=difficulty
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "assessment_id": quiz.assessment_id,
+            "session_id": quiz.session_id,
+            "phase": quiz.phase,
+            "questions": [
+                {
+                    "topic": q.topic,
+                    "difficulty_label": q.difficulty_label,
+                    "prompt": q.prompt,
+                }
+                for q in quiz.questions
+            ],
+        }
+
+    @application.post("/assessment/submit")
+    def assessment_submit(payload: AssessmentSubmitRequest) -> dict[str, Any]:
+        try:
+            return assessment_store.submit_quiz(payload.assessment_id, payload.answers)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     return application
 

@@ -265,3 +265,26 @@ def generate_exercise(
         hint=hint,
         worked_solution=worked,
     )
+
+
+def diagnose_misconception(exercise: MathExercise, user_answer: int | None) -> str:
+    """Return a deterministic diagnostic message explaining a likely mistake."""
+    if user_answer is None:
+        return "Skipped — review the worked steps below."
+    diff = user_answer - exercise.answer
+    if user_answer == -exercise.answer and exercise.answer != 0:
+        return "Sign error: your magnitude is right, but the +/- sign is flipped."
+    if exercise.topic == "fractions":
+        return (
+            "Check the fraction step: divide by the denominator first, "
+            "then multiply by the numerator."
+        )
+    if exercise.topic == "percentages":
+        return (
+            "Check the percentage conversion: divide by 100 before multiplying (or find 10% first)."
+        )
+    if exercise.topic == "algebra":
+        return "Check how you isolated x: undo addition/subtraction before dividing."
+    if abs(diff) <= 2:
+        return f"Very close (off by {abs(diff)}) — double-check your arithmetic."
+    return "Check the operation order and each intermediate calculation step."

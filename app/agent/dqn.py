@@ -33,6 +33,7 @@ class DQNConfig:
     epsilon_end: float = 0.05
     epsilon_decay_steps: int = 2_000
     max_grad_norm: float | None = 10.0
+    use_double_dqn: bool = False
     seed: int = 0
     device: str = "cpu"
 
@@ -83,13 +84,19 @@ def compute_bellman_targets(
     next_q_values: torch.Tensor,
     terminateds: torch.Tensor,
     gamma: float,
+    next_q_online: torch.Tensor | None = None,
 ) -> torch.Tensor:
-    """Compute 1-step TD targets: ``r + gamma * (1 - terminated) * max_a' Q_target(s', a')``.
+    """Compute 1-step TD targets for DQN or Double DQN.
 
     Uses ``terminateds`` (genuine disengagement) rather than ``terminated or truncated`` so
     that episodes ending at ``max_steps`` still bootstrap future value.
+    When ``next_q_online`` is provided, uses Double DQN (online argmax, target evaluation).
     """
-    max_next_q = next_q_values.max(dim=1).values
+    if next_q_online is not None:
+        best_actions = next_q_online.argmax(dim=1, keepdim=True)
+        max_next_q = next_q_values.gather(1, best_actions).squeeze(1)
+    else:
+        max_next_q = next_q_values.max(dim=1).values
     return rewards + gamma * (1.0 - terminateds) * max_next_q
 
 
@@ -163,7 +170,10 @@ class DQNAgent:
         q_pred = self.q_net(obs_t).gather(1, actions_t.unsqueeze(1)).squeeze(1)
         with torch.no_grad():
             next_q = self.target_net(next_obs_t)
-            targets = compute_bellman_targets(rewards_t, next_q, terminateds_t, cfg.gamma)
+            next_q_online = self.q_net(next_obs_t) if cfg.use_double_dqn else None
+            targets = compute_bellman_targets(
+                rewards_t, next_q, terminateds_t, cfg.gamma, next_q_online=next_q_online
+            )
 
         loss = F.smooth_l1_loss(q_pred, targets)
         self.optimizer.zero_grad()

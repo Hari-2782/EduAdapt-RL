@@ -12,8 +12,9 @@ from pathlib import Path
 import numpy as np
 
 from app.knowledge.bkt import TOPICS, TopicKnowledgeModel
+from app.knowledge.curriculum import SpacedRepetitionTracker, unmet_prerequisite
 from app.rl.environment import EnvConfig
-from app.tutor.exercises import MathExercise, generate_exercise
+from app.tutor.exercises import MathExercise, diagnose_misconception, generate_exercise
 
 
 def _sigmoid(x: float) -> float:
@@ -31,6 +32,7 @@ class ClientSession:
     selected_topic: str = "auto"
     config: EnvConfig = field(default_factory=EnvConfig)
     knowledge: TopicKnowledgeModel = field(default_factory=TopicKnowledgeModel)
+    retention: SpacedRepetitionTracker = field(default_factory=SpacedRepetitionTracker)
     est_mastery: float = 0.5
     outcomes: deque[int] = field(default_factory=lambda: deque(maxlen=5))
     last_time_seconds: float = 0.0
@@ -49,7 +51,11 @@ class ClientSession:
 
     def pick_topic(self) -> str:
         if self.selected_topic != "auto":
-            return self.selected_topic
+            pre = unmet_prerequisite(self.selected_topic, self.knowledge, threshold=0.25)
+            return pre if pre is not None else self.selected_topic
+        due = self.retention.due_topics(self.step_count)
+        if due:
+            return due[0]
         return self.knowledge.lowest_topic()
 
     def to_observation(self) -> np.ndarray:
@@ -104,6 +110,7 @@ class ClientSession:
                 "finished_exercise": False,
                 "attempts_used": self.current_attempts,
                 "attempts_left": max_attempts - self.current_attempts,
+                "misconception": diagnose_misconception(ex, answer),
             }
 
         sim_cfg = self.config.simulator
@@ -119,6 +126,7 @@ class ClientSession:
             )
         )
         bkt_after = self.knowledge.update(ex.topic, correct)
+        self.retention.record_practice(ex.topic, self.step_count + 1, correct)
 
         self.outcomes.append(int(correct))
         self.last_time_seconds = max(0.0, float(response_time_seconds))
@@ -133,6 +141,7 @@ class ClientSession:
             "finished_exercise": True,
             "correct_answer": ex.answer,
             "worked_solution": ex.worked_solution,
+            "misconception": "" if correct else diagnose_misconception(ex, answer),
             "attempts_used": self.current_attempts,
             "attempts_left": 0,
             "topic": ex.topic,
