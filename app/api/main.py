@@ -103,6 +103,41 @@ def create_app(
             },
         }
 
+    @application.get("/tutor/session/{session_id}")
+    def tutor_get_session(session_id: str) -> dict[str, Any]:
+        svc = _get_service()
+        sess = session_store.get(session_id)
+        if sess is None or sess.current_exercise is None:
+            raise HTTPException(status_code=404, detail="Session not found or expired")
+        obs = sess.to_observation().tolist()
+        q_values = (
+            svc.recommend(
+                RecommendationRequest(**dict(zip(OBSERVATION_FEATURES, obs, strict=True)))
+            ).q_values
+            if svc.is_loaded
+            else []
+        )
+        ex = sess.current_exercise
+        return {
+            "session_id": sess.session_id,
+            "selected_topic": sess.selected_topic,
+            "step": sess.step_count + 1,
+            "estimated_mastery": sess.est_mastery,
+            "topic_mastery": sess.knowledge.snapshot(),
+            "recent_accuracy": sess.recent_accuracy,
+            "consecutive_incorrect": sess.consecutive_incorrect,
+            "q_values": q_values,
+            "history": session_store.get_history(session_id),
+            "exercise": {
+                "exercise_id": ex.exercise_id,
+                "topic": ex.topic,
+                "difficulty": ex.difficulty,
+                "difficulty_label": ex.difficulty_label,
+                "prompt": ex.prompt,
+                "attempts_left": sess.config.simulator.max_attempts - sess.current_attempts,
+            },
+        }
+
     @application.post("/tutor/hint")
     def tutor_hint(payload: TutorHintRequest) -> dict[str, Any]:
         sess = session_store.get(payload.session_id)

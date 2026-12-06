@@ -6,9 +6,10 @@
   <title>EduAdapt RL 2.0 — Adaptive Math Tutor</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --border: #334155;
+      --bg: #0b1120;
+      --card: #162032;
+      --surface: #0f172a;
+      --border: #2b3b55;
       --text: #f1f5f9;
       --muted: #94a3b8;
       --accent: #38bdf8;
@@ -24,71 +25,97 @@
       color: var(--text);
       line-height: 1.5;
     }
-    .container { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 20px 16px 52px; }
     header {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 12px; margin-bottom: 18px;
+      gap: 12px; margin-bottom: 16px;
     }
-    h1 { margin: 0; font-size: 1.6rem; }
-    .subtitle { color: var(--muted); font-size: 0.92rem; }
+    h1 { margin: 0; font-size: 1.55rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; }
     .pill {
-      padding: 6px 12px; border-radius: 999px; font-size: 0.85rem; font-weight: 600;
-      background: #0b2538; border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
     }
     .pill.ok { color: var(--ok); border-color: #14532d; background: #052e16; }
     .pill.warn { color: var(--warn); border-color: #78350f; background: #451a03; }
-    .banner {
-      background: #172554; border: 1px solid #1d4ed8; color: #dbeafe;
-      padding: 10px 14px; border-radius: 10px; font-size: 0.88rem; margin-bottom: 20px;
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .tab-btn {
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.92rem;
+    }
+    .tab-btn.active { background: var(--card); color: var(--accent); border-color: var(--border); }
+    .toast {
+      display: none; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px;
+      background: #450a0a; border: 1px solid #991b1b; color: #fecaca; font-size: 0.9rem;
     }
     .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
       padding: 20px; margin-bottom: 18px;
     }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
-    h2 { margin: 0 0 12px; font-size: 1.15rem; }
+    h2 { margin: 0 0 12px; font-size: 1.1rem; }
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    select, input[type="number"], button {
-      background: #0f172a; color: var(--text); border: 1px solid var(--border);
-      border-radius: 8px; padding: 9px 14px; font-size: 0.95rem;
+    select, input[type="text"], button {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 9px; padding: 10px 14px; font-size: 0.95rem;
     }
+    input[type="text"]:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
     button {
       background: var(--accent); color: #082f49; border: none; font-weight: 700; cursor: pointer;
+      transition: opacity 0.15s, transform 0.05s;
     }
-    button.secondary { background: #334155; color: var(--text); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button:hover:not(:disabled) { opacity: 0.92; }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button.secondary { background: #293548; color: var(--text); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .bkt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 14px 0; }
+    .bkt-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+      transition: border-color 0.2s;
+    }
+    .bkt-card.active-topic { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(56,189,248,0.25); }
+    .bkt-track { height: 7px; background: #1e293b; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .bkt-fill { height: 100%; background: var(--ok); transition: width 0.3s ease; }
     .prompt-box {
-      margin: 14px 0; padding: 18px; border-radius: 10px;
-      background: #0f172a; border: 1px solid var(--border);
+      margin: 14px 0; padding: 20px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border);
     }
-    .prompt-text { font-size: 1.7rem; font-weight: 700; margin: 6px 0; }
-    .stats-row { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; font-size: 0.9rem; }
-    .stat-val { font-weight: 700; color: var(--accent); }
-    .feedback { margin-top: 10px; font-weight: 600; min-height: 1.4em; }
+    .prompt-text { font-size: 1.85rem; font-weight: 700; margin: 10px 0 14px; letter-spacing: -0.01em; }
+    .diff-badge {
+      display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem;
+      font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .diff-very_easy { background: #052e16; color: #4ade80; }
+    .diff-easy { background: #064e3b; color: #34d399; }
+    .diff-medium { background: #1e3a8a; color: #60a5fa; }
+    .diff-hard { background: #78350f; color: #fbbf24; }
+    .diff-very_hard { background: #450a0a; color: #f87171; }
+    .dots { display: inline-flex; gap: 5px; align-items: center; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+    .dot.used { background: #334155; }
+    .feedback { margin-top: 12px; font-weight: 600; min-height: 1.4em; font-size: 0.95rem; }
     .feedback.ok { color: var(--ok); }
     .feedback.err { color: var(--err); }
     .feedback.warn { color: var(--warn); }
     .hint-box {
-      margin-top: 10px; padding: 10px 12px; border-radius: 8px;
+      margin-top: 12px; padding: 10px 14px; border-radius: 8px;
       background: #1e293b; border-left: 3px solid var(--warn); font-size: 0.9rem;
     }
-    .bkt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 12px; }
-    .bkt-card { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
-    .bkt-track { height: 8px; background: #1e293b; border-radius: 999px; overflow: hidden; margin-top: 6px; }
-    .bkt-fill { height: 100%; background: var(--ok); transition: width 0.25s; }
-    .field { margin-bottom: 10px; }
-    .field label {
-      display: flex; justify-content: space-between; font-size: 0.86rem; color: var(--muted);
+    .summary-box {
+      display: none; margin-top: 14px; padding: 16px; border-radius: 10px;
+      background: #0c1f33; border: 1px solid var(--accent);
     }
+    .field { margin-bottom: 10px; }
+    .field label { display: flex; justify-content: space-between; font-size: 0.86rem; color: var(--muted); }
     .field input[type="range"] { width: 100%; accent-color: var(--accent); }
     .qbar-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 0.82rem; }
     .qbar-name { width: 80px; color: var(--muted); }
-    .qbar-track { flex: 1; height: 10px; background: #0f172a; border-radius: 999px; overflow: hidden; }
+    .qbar-track { flex: 1; height: 10px; background: var(--surface); border-radius: 999px; overflow: hidden; }
     .qbar-fill { height: 100%; background: var(--accent); transition: width 0.2s; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; margin-top: 10px; }
-    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 8px; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 600; }
-    .log-wrap { max-height: 240px; overflow-y: auto; }
+    .log-wrap { max-height: 250px; overflow-y: auto; }
     a { color: var(--accent); text-decoration: none; }
   </style>
 </head>
@@ -96,97 +123,124 @@
   <div class="container">
     <header>
       <div>
-        <h1>EduAdapt RL 2.0 — Adaptive Math Tutor</h1>
-        <div class="subtitle">BKT Topic-Level Mastery + DQN Difficulty Selection + Hints &amp; Worked Solutions</div>
+        <h1>EduAdapt RL 2.0</h1>
+        <div class="subtitle">Adaptive Math Tutor · BKT Topic Mastery + DQN Difficulty Selection</div>
       </div>
       <div class="row">
         <span id="status-pill" class="pill warn">Checking model...</span>
-        <a href="/docs" class="pill">Swagger API Docs</a>
+        <a href="/docs" class="pill">API Docs</a>
       </div>
     </header>
 
-    <div class="banner">
-      <strong>Experimental Prototype:</strong> Per-topic mastery uses Bayesian Knowledge Tracing (BKT); difficulty selection uses a DQN trained on a synthetic simulator. Interactions are logged locally without personal data.
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tutor">Student Tutor</button>
+      <button class="tab-btn" data-tab="inspector">RL &amp; MLOps Inspector</button>
     </div>
 
-    <!-- PRIMARY REAL CLIENT EXPERIENCE -->
-    <section class="card">
-      <div class="row" style="justify-content: space-between;">
-        <h2 style="margin:0;">Practice Math with Topic-Level BKT &amp; Adaptive Difficulty</h2>
-        <div class="row">
-          <select id="t-topic-select" title="Topic">
-            <option value="auto" selected>Topic: Auto (Lowest Mastery)</option>
-            <option value="arithmetic">arithmetic</option>
-            <option value="fractions">fractions</option>
-            <option value="algebra">algebra</option>
-            <option value="percentages">percentages</option>
-          </select>
-          <button id="btn-tutor-start">Start New Session</button>
-        </div>
-      </div>
+    <div id="error-toast" class="toast"></div>
 
-      <div id="tutor-area" style="display:none;">
-        <div class="bkt-grid" id="bkt-bars"></div>
-
-        <div class="stats-row">
-          <span>Question #<span id="t-step" class="stat-val">1</span></span>
-          <span>Topic: <span id="t-topic" class="stat-val">-</span></span>
-          <span>Difficulty: <span id="t-diff" class="stat-val">-</span></span>
-          <span>Recent Accuracy: <span id="t-acc" class="stat-val">50%</span></span>
-          <span>Timer: <span id="t-timer" class="stat-val">0.0s</span></span>
-        </div>
-
-        <div class="prompt-box">
-          <div class="subtitle">Solve (<span id="t-attempts">3</span> attempts left):</div>
-          <div id="t-prompt" class="prompt-text">...</div>
-          <div class="row" style="margin-top: 12px;">
-            <input id="t-answer" type="number" placeholder="Your integer answer" style="width: 210px;" />
-            <button id="btn-tutor-submit">Submit Answer</button>
-            <button id="btn-tutor-hint" class="secondary">Show Hint</button>
-            <button id="btn-tutor-skip" class="secondary">Skip / Show Solution</button>
-          </div>
-          <div id="t-hint" class="hint-box" style="display:none;"></div>
-          <div id="t-feedback" class="feedback"></div>
-        </div>
-
-        <div id="t-qbars"></div>
-
-        <div class="log-wrap">
-          <table>
-            <thead>
-              <tr><th>#</th><th>Topic</th><th>Problem</th><th>Difficulty</th><th>Result</th><th>Time</th><th>Topic BKT</th></tr>
-            </thead>
-            <tbody id="t-history"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECONDARY ML / DEVELOPER TOOLS -->
-    <div class="grid">
-      <section class="card">
-        <h2>Direct Inference Tester (<code>POST /recommend</code>)</h2>
-        <div id="sliders"></div>
-        <div class="row" style="margin-top: 12px;">
-          <button id="btn-recommend">Test Q-Values</button>
-        </div>
-        <div id="rec-output" class="prompt-box" style="display:none; padding: 12px;">
-          <div>Recommended: <span id="rec-label" class="stat-val"></span></div>
-          <div id="qbars" style="margin-top: 8px;"></div>
-        </div>
-      </section>
-
+    <!-- TAB 1: STUDENT TUTOR -->
+    <div id="tab-tutor">
       <section class="card">
         <div class="row" style="justify-content: space-between;">
-          <h2 style="margin:0;">Operational Metrics (<code>GET /metrics</code>)</h2>
-          <button id="btn-refresh-metrics" class="secondary">Refresh</button>
+          <div class="row">
+            <h2 style="margin:0;">Practice Session</h2>
+            <span id="session-badge" class="pill" style="display:none;"></span>
+          </div>
+          <div class="row">
+            <select id="t-topic-select" title="Topic">
+              <option value="auto" selected>Auto (Lowest BKT Mastery)</option>
+              <option value="arithmetic">Arithmetic</option>
+              <option value="fractions">Fractions</option>
+              <option value="algebra">Algebra</option>
+              <option value="percentages">Percentages</option>
+            </select>
+            <button id="btn-tutor-start">New Session</button>
+            <button id="btn-tutor-summary" class="secondary" style="display:none;">Session Summary</button>
+          </div>
         </div>
-        <div id="metrics-box" class="subtitle" style="margin-top: 12px;">Loading...</div>
+
+        <div id="tutor-welcome" class="subtitle" style="margin-top: 12px;">
+          Click <strong>New Session</strong> to start practicing. Your session automatically persists across page refreshes.
+        </div>
+
+        <div id="tutor-area" style="display:none;">
+          <div class="bkt-grid" id="bkt-bars"></div>
+
+          <div class="prompt-box">
+            <div class="row" style="justify-content: space-between;">
+              <div class="row">
+                <span class="subtitle">Question #<strong id="t-step" style="color:var(--text);">1</strong></span>
+                <span id="t-topic" class="pill"></span>
+                <span id="t-diff-badge" class="diff-badge"></span>
+              </div>
+              <div class="row">
+                <span class="subtitle">Attempts: <span id="t-dots" class="dots"></span></span>
+                <span class="subtitle">Accuracy: <strong id="t-acc" style="color:var(--text);">50%</strong></span>
+                <span class="subtitle">Time: <strong id="t-timer" style="color:var(--accent);">0.0s</strong></span>
+              </div>
+            </div>
+
+            <div id="t-prompt" class="prompt-text">...</div>
+
+            <div class="row">
+              <input id="t-answer" type="text" inputmode="numeric" placeholder="Enter whole number..." style="width: 220px;" />
+              <button id="btn-tutor-submit">Submit Answer</button>
+              <button id="btn-tutor-hint" class="secondary">Show Hint</button>
+              <button id="btn-tutor-skip" class="secondary">Skip / Solution</button>
+            </div>
+            <div id="t-hint" class="hint-box" style="display:none;"></div>
+            <div id="t-feedback" class="feedback"></div>
+          </div>
+
+          <div id="summary-box" class="summary-box"></div>
+
+          <div class="log-wrap">
+            <table>
+              <thead>
+                <tr><th>#</th><th>Topic</th><th>Problem</th><th>Difficulty</th><th>Result</th><th>Time</th><th>Topic BKT</th></tr>
+              </thead>
+              <tbody id="t-history"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
+    </div>
+
+    <!-- TAB 2: RL & MLOPS INSPECTOR -->
+    <div id="tab-inspector" style="display:none;">
+      <div class="card">
+        <h2>Live Session DQN Q-Values</h2>
+        <div class="subtitle">Expected long-term return estimated by the trained Q-network for the current student state.</div>
+        <div id="t-qbars" style="margin-top: 10px;"><span class="subtitle">Start a tutoring session to inspect live Q-values.</span></div>
+      </div>
+
+      <div class="grid">
+        <section class="card">
+          <h2>Direct Inference Tester (<code>POST /recommend</code>)</h2>
+          <div id="sliders"></div>
+          <div class="row" style="margin-top: 12px;">
+            <button id="btn-recommend">Test Q-Values</button>
+          </div>
+          <div id="rec-output" class="prompt-box" style="display:none; padding: 12px;">
+            <div>Recommended: <strong id="rec-label" style="color:var(--accent);"></strong></div>
+            <div id="qbars" style="margin-top: 8px;"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="row" style="justify-content: space-between;">
+            <h2 style="margin:0;">Operational Metrics (<code>GET /metrics</code>)</h2>
+            <button id="btn-refresh-metrics" class="secondary">Refresh</button>
+          </div>
+          <div id="metrics-box" class="subtitle" style="margin-top: 12px;">Loading...</div>
+        </section>
+      </div>
     </div>
   </div>
 
   <script>
+    const STORAGE_KEY = "eduadapt_session_id";
     const FEATURES = [
       { key: "estimated_mastery", label: "Estimated Mastery", val: 0.45 },
       { key: "recent_accuracy", label: "Recent Accuracy", val: 0.70 },
@@ -197,7 +251,35 @@
     ];
     const LABELS = ["very_easy", "easy", "medium", "hard", "very_hard"];
 
+    function showError(msg) {
+      const el = document.getElementById("error-toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 5000);
+    }
+
+    async function extractError(res) {
+      try {
+        const body = await res.json();
+        if (typeof body.detail === "string") return body.detail;
+        if (Array.isArray(body.detail)) return body.detail.map(e => e.msg || JSON.stringify(e)).join("; ");
+      } catch {}
+      return `Request failed (${res.status})`;
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const target = btn.dataset.tab;
+        document.getElementById("tab-tutor").style.display = target === "tutor" ? "block" : "none";
+        document.getElementById("tab-inspector").style.display = target === "inspector" ? "block" : "none";
+      });
+    });
+
     function renderQBars(containerId, qValues) {
+      if (!qValues || !qValues.length) return;
       const minQ = Math.min(...qValues), maxQ = Math.max(...qValues);
       const span = Math.max(maxQ - minQ, 1e-5);
       document.getElementById(containerId).innerHTML = qValues.map((q, i) => {
@@ -208,10 +290,11 @@
       }).join("");
     }
 
-    function renderBKT(topicMastery) {
+    function renderBKT(topicMastery, activeTopic) {
       document.getElementById("bkt-bars").innerHTML = Object.entries(topicMastery).map(([topic, val]) => {
         const pct = Math.round(val * 100);
-        return `<div class="bkt-card">
+        const cls = topic === activeTopic ? "bkt-card active-topic" : "bkt-card";
+        return `<div class="${cls}">
           <div class="row" style="justify-content: space-between; font-size: 0.88rem;">
             <span>${topic}</span><strong style="color: var(--ok);">${pct}%</strong>
           </div>
@@ -220,14 +303,24 @@
       }).join("");
     }
 
+    function renderAttemptDots(attemptsLeft, maxAttempts = 3) {
+      const used = maxAttempts - attemptsLeft;
+      let html = "";
+      for (let i = 0; i < maxAttempts; i++) {
+        html += `<span class="dot ${i < used ? "used" : ""}"></span>`;
+      }
+      document.getElementById("t-dots").innerHTML = html;
+    }
+
     async function loadHealthAndMetrics() {
       const h = await fetch("/health").then(r => r.json());
       const pill = document.getElementById("status-pill");
       if (h.model_loaded) {
-        pill.textContent = `Model Loaded (${h.model_source})`;
+        pill.textContent = `Model Ready`;
+        pill.title = h.model_source;
         pill.className = "pill ok";
       } else {
-        pill.textContent = "No Model Loaded (503)";
+        pill.textContent = "No Model Loaded";
         pill.className = "pill warn";
       }
       const m = await fetch("/metrics").then(r => r.json());
@@ -238,6 +331,7 @@
     let sessionId = null;
     let exerciseStartMs = 0;
     let timerHandle = null;
+    let sessionStats = { total: 0, correct: 0, totalTime: 0, mastery: {} };
 
     function startTimer() {
       if (timerHandle) clearInterval(timerHandle);
@@ -248,42 +342,87 @@
       }, 100);
     }
 
+    function addHistoryRow(row) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${row.step}</td><td>${row.topic}</td><td>${row.prompt}</td>
+        <td><span class="diff-badge diff-${row.difficulty_label}">${row.difficulty_label}</span></td>
+        <td style="color:${row.correct ? "var(--ok)" : "var(--err)"};font-weight:600;">${row.correct ? "Correct" : "Missed"}</td>
+        <td>${row.time.toFixed(1)}s</td><td>${Math.round(row.bkt * 100)}%</td>`;
+      document.getElementById("t-history").prepend(tr);
+    }
+
     function showExercise(ex, step, topicMastery, recentAcc, qValues) {
+      document.getElementById("tutor-welcome").style.display = "none";
+      document.getElementById("tutor-area").style.display = "block";
+      document.getElementById("btn-tutor-summary").style.display = "inline-block";
+      document.getElementById("session-badge").style.display = "inline-block";
+      document.getElementById("session-badge").textContent = `Session ${sessionId}`;
+
       document.getElementById("t-step").textContent = step;
       document.getElementById("t-topic").textContent = ex.topic;
-      document.getElementById("t-diff").textContent = ex.difficulty_label;
+      const badge = document.getElementById("t-diff-badge");
+      badge.textContent = ex.difficulty_label;
+      badge.className = `diff-badge diff-${ex.difficulty_label}`;
+
       document.getElementById("t-acc").textContent = Math.round(recentAcc * 100) + "%";
-      document.getElementById("t-attempts").textContent = ex.attempts_left;
       document.getElementById("t-prompt").textContent = ex.prompt;
       document.getElementById("t-answer").value = "";
       document.getElementById("t-hint").style.display = "none";
-      document.getElementById("t-answer").focus();
-      renderBKT(topicMastery);
+      document.getElementById("summary-box").style.display = "none";
+      renderAttemptDots(ex.attempts_left);
+      renderBKT(topicMastery, ex.topic);
       renderQBars("t-qbars", qValues);
+      sessionStats.mastery = topicMastery;
+      document.getElementById("t-answer").focus();
       startTimer();
     }
 
-    document.getElementById("btn-tutor-start").addEventListener("click", async () => {
+    async function startNewSession() {
       const topic = document.getElementById("t-topic-select").value;
       const res = await fetch(`/tutor/start?topic=${encodeURIComponent(topic)}`, { method: "POST" });
-      if (!res.ok) { alert("Error: " + (await res.json()).detail); return; }
+      if (!res.ok) { showError(await extractError(res)); return; }
       const d = await res.json();
       sessionId = d.session_id;
-      document.getElementById("tutor-area").style.display = "block";
+      localStorage.setItem(STORAGE_KEY, sessionId);
+      sessionStats = { total: 0, correct: 0, totalTime: 0, mastery: d.topic_mastery };
       document.getElementById("t-history").innerHTML = "";
       document.getElementById("t-feedback").textContent = "";
       showExercise(d.exercise, d.step, d.topic_mastery, d.recent_accuracy, d.q_values);
       loadHealthAndMetrics();
-    });
+    }
+
+    async function restoreSessionIfAny() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (!saved) return;
+      const res = await fetch(`/tutor/session/${encodeURIComponent(saved)}`);
+      if (!res.ok) { localStorage.removeItem(STORAGE_KEY); return; }
+      const d = await res.json();
+      sessionId = d.session_id;
+      document.getElementById("t-topic-select").value = d.selected_topic || "auto";
+      document.getElementById("t-history").innerHTML = "";
+      sessionStats = { total: 0, correct: 0, totalTime: 0, mastery: d.topic_mastery };
+      [...d.history].reverse().forEach(h => {
+        sessionStats.total += 1;
+        if (h.correct) sessionStats.correct += 1;
+        sessionStats.totalTime += h.response_time_seconds;
+        addHistoryRow({
+          step: h.step, topic: h.topic, prompt: h.prompt,
+          difficulty_label: LABELS[h.difficulty] || "medium",
+          correct: h.correct, time: h.response_time_seconds, bkt: h.bkt_mastery_after,
+        });
+      });
+      showExercise(d.exercise, d.step, d.topic_mastery, d.recent_accuracy, d.q_values);
+    }
+
+    document.getElementById("btn-tutor-start").addEventListener("click", startNewSession);
 
     document.getElementById("btn-tutor-hint").addEventListener("click", async () => {
       if (!sessionId) return;
       const res = await fetch("/tutor/hint", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ session_id: sessionId }),
       });
-      if (!res.ok) return;
+      if (!res.ok) { showError(await extractError(res)); return; }
       const d = await res.json();
       const hb = document.getElementById("t-hint");
       hb.textContent = "Hint: " + d.hint;
@@ -293,29 +432,48 @@
     async function submitTutor(giveUp) {
       if (!sessionId) return;
       const raw = document.getElementById("t-answer").value.trim();
-      if (!giveUp && raw === "") return;
+      const fb = document.getElementById("t-feedback");
+
+      let parsedAnswer = null;
+      if (!giveUp) {
+        if (!/^-?\d+$/.test(raw)) {
+          fb.textContent = "Please enter a whole number (for example: 40 or -3).";
+          fb.className = "feedback warn";
+          document.getElementById("t-answer").focus();
+          return;
+        }
+        parsedAnswer = parseInt(raw, 10);
+      }
+
       const elapsed = (performance.now() - exerciseStartMs) / 1000;
       const res = await fetch("/tutor/answer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           session_id: sessionId,
-          answer: giveUp ? null : Number(raw),
+          answer: parsedAnswer,
           response_time_seconds: elapsed,
           give_up: giveUp,
         }),
       });
-      if (!res.ok) { alert("Error: " + (await res.json()).detail); return; }
+      if (!res.ok) {
+        if (res.status === 404) localStorage.removeItem(STORAGE_KEY);
+        showError(await extractError(res));
+        return;
+      }
       const d = await res.json();
-      const fb = document.getElementById("t-feedback");
 
       if (!d.finished_exercise) {
         fb.textContent = `Not quite — try again! (${d.attempts_left} attempt(s) left)`;
         fb.className = "feedback warn";
-        document.getElementById("t-attempts").textContent = d.attempts_left;
+        renderAttemptDots(d.attempts_left);
         document.getElementById("t-answer").select();
         return;
       }
+
+      sessionStats.total += 1;
+      if (d.correct) sessionStats.correct += 1;
+      sessionStats.totalTime += elapsed;
 
       if (d.correct) {
         fb.textContent = `Correct! (${d.worked_solution}) — Next: ${d.next_exercise.topic} [${d.next_exercise.difficulty_label}]`;
@@ -325,10 +483,11 @@
         fb.className = "feedback err";
       }
 
-      const tr = document.createElement("tr");
-      tr.innerHTML = `<td>${d.step - 1}</td><td>${d.topic}</td><td>${d.prompt}</td><td>${d.difficulty_label}</td>
-        <td>${d.correct ? "Correct" : "Missed"}</td><td>${elapsed.toFixed(1)}s</td><td>${Math.round(d.bkt_mastery_after * 100)}%</td>`;
-      document.getElementById("t-history").prepend(tr);
+      addHistoryRow({
+        step: d.step - 1, topic: d.topic, prompt: d.prompt,
+        difficulty_label: d.difficulty_label, correct: d.correct,
+        time: elapsed, bkt: d.bkt_mastery_after,
+      });
 
       showExercise(d.next_exercise, d.step, d.topic_mastery, d.recent_accuracy, d.q_values);
       loadHealthAndMetrics();
@@ -338,6 +497,18 @@
     document.getElementById("btn-tutor-skip").addEventListener("click", () => submitTutor(true));
     document.getElementById("t-answer").addEventListener("keydown", e => {
       if (e.key === "Enter") submitTutor(false);
+    });
+
+    document.getElementById("btn-tutor-summary").addEventListener("click", () => {
+      const box = document.getElementById("summary-box");
+      if (box.style.display === "block") { box.style.display = "none"; return; }
+      const acc = sessionStats.total ? Math.round((sessionStats.correct / sessionStats.total) * 100) : 0;
+      const avgT = sessionStats.total ? (sessionStats.totalTime / sessionStats.total).toFixed(1) : "0.0";
+      const mList = Object.entries(sessionStats.mastery).map(([k, v]) => `${k}: ${Math.round(v * 100)}%`).join(" · ");
+      box.innerHTML = `<strong>Session Summary (${sessionId})</strong><br/>
+        Completed: ${sessionStats.total} | Correct: ${sessionStats.correct} (${acc}%) | Avg Time: ${avgT}s<br/>
+        <span class="subtitle">Topic BKT Mastery: ${mList}</span>`;
+      box.style.display = "block";
     });
 
     const slidersEl = document.getElementById("sliders");
@@ -358,7 +529,7 @@
       const res = await fetch("/recommend", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
       });
-      if (!res.ok) { alert("Error: " + (await res.json()).detail); return; }
+      if (!res.ok) { showError(await extractError(res)); return; }
       const data = await res.json();
       document.getElementById("rec-output").style.display = "block";
       document.getElementById("rec-label").textContent = `${data.difficulty_label} (action ${data.action})`;
@@ -368,6 +539,7 @@
 
     document.getElementById("btn-refresh-metrics").addEventListener("click", loadHealthAndMetrics);
     loadHealthAndMetrics();
+    restoreSessionIfAny();
   </script>
 </body>
 </html>

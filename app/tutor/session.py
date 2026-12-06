@@ -224,3 +224,29 @@ class SessionStore:
                     float(bkt_mastery_after),
                 ),
             )
+
+    def get_history(self, session_id: str) -> list[dict[str, object]]:
+        with sqlite3.connect(self.db_path) as conn:
+            rows = conn.execute(
+                """
+                SELECT step, topic, prompt, difficulty, correct, attempts_used,
+                       response_time_seconds, bkt_mastery_after
+                FROM interactions
+                WHERE session_id = ?
+                ORDER BY step DESC
+                """,
+                (session_id,),
+            ).fetchall()
+        return [
+            {
+                "step": int(r[0]),
+                "topic": str(r[1]),
+                "prompt": str(r[2]),
+                "difficulty": int(r[3]),
+                "correct": bool(r[4]),
+                "attempts_used": int(r[5]),
+                "response_time_seconds": float(r[6]),
+                "bkt_mastery_after": float(r[7]),
+            }
+            for r in rows
+        ]

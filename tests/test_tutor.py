@@ -81,6 +81,15 @@ def test_tutor_api_hint_bkt_and_sqlite_persistence(tmp_path):
         assert adata["worked_solution"]
         assert "next_exercise" in adata
 
+        restored = client.get(f"/tutor/session/{sid}")
+        assert restored.status_code == 200
+        rdata = restored.json()
+        assert rdata["session_id"] == sid
+        assert len(rdata["history"]) == 1
+        assert rdata["exercise"]["exercise_id"] == adata["next_exercise"]["exercise_id"]
+
+        assert client.get("/tutor/session/doesnotexist").status_code == 404
+
     with sqlite3.connect(db_path) as conn:
         rows = conn.execute(
             "SELECT session_id, topic, step, correct, bkt_mastery_after FROM interactions"
