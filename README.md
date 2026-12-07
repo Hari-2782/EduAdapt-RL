@@ -87,8 +87,10 @@ Open `http://127.0.0.1:8000` for the **Student Tutor**, **Pre/Post/Retention Ass
 
 ### 3. Run in Docker
 ```bash
-docker build -t eduadapt-rl .
-docker run -p 8000:8000 -e EDUADAPT_CHECKPOINT=/app/best.pt eduadapt-rl
+docker compose up -d --build
+# or standalone:
+docker build -t eduadapt-rl:latest .
+docker run -p 8000:8000 eduadapt-rl:latest
 ```
 
 ---
