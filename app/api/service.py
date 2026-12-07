@@ -10,7 +10,6 @@ from torch import nn
 
 from app.agent.dqn import DQNAgent
 from app.api.schemas import DIFFICULTY_LABELS, RecommendationRequest, RecommendationResponse
-from app.tracking.mlflow_tracker import load_registered_q_network
 
 
 class ModelService:
@@ -42,6 +41,8 @@ class ModelService:
         version: str | int = "latest",
         tracking_uri: str = "file:./mlruns",
     ) -> ModelService:
+        from app.tracking.mlflow_tracker import load_registered_q_network
+
         net = load_registered_q_network(
             model_name=model_name, version=version, tracking_uri=tracking_uri
         )

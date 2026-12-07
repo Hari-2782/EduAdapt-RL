@@ -161,7 +161,7 @@ def log_training_run(
         input_example = np.zeros((1, config.agent.obs_dim), dtype=np.float32)
         mlflow.pytorch.log_model(
             best_agent.q_net,
-            name="q_network",
+            artifact_path="q_network",
             input_example=input_example,
             registered_model_name=reg_name,
         )
